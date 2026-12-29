@@ -26,15 +26,6 @@
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_apt_subscription_results", "arguments": {"stat_kind": "test"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
-
-- 툴: get_region_code
-- 소스 위치: 소스 위치 미확인
-- 예시 입력: `{"query": "서울"}`
-- 응답: 'marker=\'오류\': {\n  "region_code": "11000",\n  "full_name": "서울특별시",\n  "matches": [\n    {\n      "code": "1100000000",\n      "name": "서울특별시"\n    },\n    {\n      "code": "1111000000",\n      "name": "서울특별시 종로구"\n    },\n    {\n      "code": "1114000000",\n      "name": "서울특별시 중구"\n    },\n    {\n      "code": "1117000000",\n   '
-- 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_region_code", "arguments": {"query": "서울"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
-
 ## SDK 기본 동작(확인)
 
 ### P3 · 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) — 발생 1건

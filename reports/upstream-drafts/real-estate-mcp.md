@@ -34,26 +34,6 @@
 - 소스 위치: `src/real_estate/mcp_server/tools/subscription.py:156`
 - 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
 
-### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
-
-- 예시: 툴 `get_region_code`, 입력 `{"query": "서울"}`
-- 응답: `marker='오류': {
-  "region_code": "11000",
-  "full_name": "서울특별시",
-  "matches": [
-    {
-      "code": "1100000000",
-      "name": "서울특별시"
-    },
-    {
-      "code": "1111000000",
-      "name": "서울특별시 종로구"
-    },
-    {
-      "code": "111400000` (이하 생략)
-- 소스 위치: 소스 위치 미확인
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
-
 ## 재현
 
 1. 위 커밋을 받아 설치 명령을 실행합니다.

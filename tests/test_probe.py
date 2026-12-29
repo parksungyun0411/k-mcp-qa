@@ -9,8 +9,8 @@ import pytest
 
 from kmcpqa.bridge import StdioBridge
 from kmcpqa.defects import TAXONOMY, findings
-from kmcpqa.probe import ProbeConfig, full_probe, start_check
-from kmcpqa.wire import WireSession
+from kmcpqa.probe import ProbeConfig, classify_call, full_probe, start_check
+from kmcpqa.wire import Reply, WireSession
 
 FIXTURE = Path(__file__).parent / "fixtures" / "fixture_server.py"
 CFG = ProbeConfig(start_timeout_s=10, call_timeout_s=1.5, pause_s=0.05, idle_s=0.5)
@@ -58,6 +58,16 @@ async def test_bad_server_observations_are_classified(tmp_path):
 async def test_start_check_reports_exit(tmp_path):
     out = await start_check([sys.executable, "-c", "import sys; sys.exit(3)"], None, {}, CFG, tmp_path)
     assert out["initialize"] == "closed" and out["returncode"] == 3
+
+
+@pytest.mark.parametrize(("text", "marker"), [
+    ("서울특별시 구로구 오류동", None), ("구로구 오류1동 주민센터", None), ("인천광역시 서구 오류왕길동", None),
+    ("경주시 감포읍 오류리", None), ("알 수 없는 오류가 발생했습니다.", "오류"), ("오류 동안 재시도", "오류"),
+    ("서버 오류동작", "오류"), ("구로구 오류동 조회 중 오류", "오류"),
+])
+def test_place_name_with_error_word_is_not_an_error_marker(text, marker):
+    reply = Reply("result", {"result": {"content": [{"type": "text", "text": text}]}})
+    assert classify_call(reply)["error_marker"] == marker
 
 
 def test_every_code_is_documented():

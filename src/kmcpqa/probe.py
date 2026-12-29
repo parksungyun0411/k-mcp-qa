@@ -26,8 +26,9 @@ AUTH_MARKERS = [
 ]
 _AUTH_RE = re.compile("|".join(AUTH_MARKERS), re.IGNORECASE)
 # 본문이 오류 보고처럼 보이는지. isError 없이 돌아온 결과에서만 쓴다.
+# "오류" 가 든 지명(오류동, 오류1동, 오류왕길동, 오류리)은 뺀다. "오류동작" 은 오류로 본다.
 _ERRORISH_RE = re.compile(
-    r"Traceback \(most recent call last\)|\berror\b|오류|에러|실패|invalid|validation error|"
+    r"Traceback \(most recent call last\)|\berror\b|오류(?!\d*동(?!작)|왕길동|리\b)|에러|실패|invalid|validation error|"
     r"Field required|HTTP error|exception|\"success\"\s*:\s*false", re.IGNORECASE)
 
 
@@ -149,8 +150,8 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
         return sess
 
     async def checked(sess: WireSession, method: str, params: dict | None):
-        """요청 하나를 보내고, 그 뒤 서버가 살아서 응답하는지 확인한다.
-        응답 불능이면 새 프로세스로 바꿔 다음 요청이 앞 요청의 영향을 받지 않게 한다."""
+        """요청 하나를 보내고, 그 뒤 프로세스가 살아 있는지 확인한다. 시간 초과였으면 ping 응답도 본다.
+        종료됐거나 응답하지 않으면 새 프로세스로 바꿔 다음 요청이 앞 요청의 영향을 받지 않게 한다."""
         if not sess.alive():
             sess = await restart(sess)
         before = len(sess.stderr)

@@ -44,7 +44,7 @@ mcp-audit: `Alpha-W0lf/mcp-audit@b14487ff9af2ea539fa946755949173459c2cbb9` (SCHE
 | korean-dart-mcp | 15 | 2 | 45 | 3.00 |  | 1/1 |  |  |  |  | 1/44 |  |  |
 | korean-law-mcp | 10 | 3 | 3 | 0.30 |  |  | 1/1 |  | 2/2 |  |  |  |  |
 | mcp-korea-tourism-api | 8 | 0 | 0 | 0.00 |  |  |  |  |  |  |  |  |  |
-| real-estate-mcp | 16 | 3 | 12 | 0.75 |  |  |  |  |  | 3/12 |  |  |  |
+| real-estate-mcp | 16 | 2 | 11 | 0.69 |  |  |  |  |  | 2/11 |  |  |  |
 
 ## SDK 기본 동작으로 확인된 관찰 (서버에 대한 관찰이 아님)
 

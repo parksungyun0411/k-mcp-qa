@@ -121,8 +121,8 @@
  },
  "real-estate-mcp": {
   "tools": 16,
-  "server_phrase_types": 3,
-  "server_occurrences": 12,
+  "server_phrase_types": 2,
+  "server_occurrences": 11,
   "server_codes": [
    "E1"
   ],

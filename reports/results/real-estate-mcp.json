@@ -1331,7 +1331,7 @@
       "elapsed_ms": 34.6,
       "text_excerpt": "{\n  \"region_code\": \"11000\",\n  \"full_name\": \"서울특별시\",\n  \"matches\": [\n    {\n      \"code\": \"1100000000\",\n      \"name\": \"서울특별시\"\n    },\n    {\n      \"code\": \"1111000000\",\n      \"name\": \"서울특별시 종로구\"\n    },\n    {\n      \"code\": \"1114000000\",\n      \"name\": \"서울특별시 중구\"\n    },\n    {\n      \"code\": \"1117000000\",\n   ",
       "auth_marker": null,
-      "error_marker": "오류",
+      "error_marker": null,
       "traceback": false,
       "spec_violations": [],
       "has_structured": true,
