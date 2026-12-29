@@ -78,7 +78,8 @@ def compare(case: Case, record: dict, result: dict | None) -> dict:
     fields = {}
     for f in case.fields:
         v = record.get(f)
-        fields[f] = {"direct": v, "found_in_mcp": v is not None and norm(v) in blob}
+        needle = "" if v is None else norm(v)  # 빈 문자열은 어디에나 들어 있으므로 일치로 세지 않는다
+        fields[f] = {"direct": v, "found_in_mcp": needle != "" and needle in blob}
     agree = all(x["found_in_mcp"] for x in fields.values())
     return {"agree": agree, "fields": fields}
 

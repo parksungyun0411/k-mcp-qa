@@ -76,6 +76,15 @@ def test_compare_uses_structured_content_and_text():
     assert compare(Case("t", {}, "nts_status", {}, ["b_no"]), record, result)["agree"] is True
 
 
+@pytest.mark.parametrize("empty", ["", " ", "-", None])
+def test_compare_does_not_count_empty_direct_value_as_found(empty):
+    result = {"content": [{"type": "text", "text": "0000000011 계속사업자"}]}
+    out = compare(Case("t", {}, "nts_status", {}, ["b_no", "b_stt"]), {"b_no": "0000000011", "b_stt": empty}, result)
+    assert out["fields"]["b_no"]["found_in_mcp"] is True
+    assert out["fields"]["b_stt"] == {"direct": empty, "found_in_mcp": False}
+    assert out["agree"] is False
+
+
 def test_scrub_removes_key_values_from_error_text():
     text = "GET https://opendart.fss.or.kr/api/company.json?crtfc_key=SECRET123&corp_code=1 failed"
     assert scrub(text, {"OPENDART_API_KEY": "SECRET123", "DATA_GO_KR_SERVICE_KEY": ""}) == \
