@@ -112,7 +112,7 @@ async def _main(args: argparse.Namespace) -> None:
     servers, _ = load(Path(args.manifest))
     targets = [s for s in servers if s.agreement]
     if not any(keys.values()):
-        raise SystemExit("DATA_GO_KR_SERVICE_KEY / OPENDART_API_KEY 가 없어 측정하지 않습니다 (측정 전).")
+        raise SystemExit("DATA_GO_KR_SERVICE_KEY / OPENDART_API_KEY 가 없어 측정하지 않습니다.")
     ws = Workspace(Path(args.workdir))
     out_dir = Path(args.reports) / "agreement"
     out_dir.mkdir(parents=True, exist_ok=True)
