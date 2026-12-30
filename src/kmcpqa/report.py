@@ -90,6 +90,12 @@ def audit_cell(rec: dict) -> str:
     return f"pass {c.get('pass', 0)} / fail {c.get('fail', 0)} / skip {c.get('skip', 0)}"
 
 
+def install_cell(rec: dict) -> str:
+    if rec.get("error"):
+        return "시험 중단"
+    return "성공" if (rec.get("install") or {}).get("ok") else "실패"
+
+
 def start_cell(rec: dict) -> str:
     s = rec.get("start_without_key") or {}
     if not s:
@@ -164,7 +170,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
         lines.append(
             f"| {name} | `{r.get('sha_tested', '')[:10]}` ({commit_date(workdir, sid, r.get('sha_tested', ''))}) "
             f"| {spec.license if spec else ''} | {sdk_label(r)} "
-            f"| {'성공' if (r.get('install') or {}).get('ok') else '실패'} | {start_cell(r)} | {init_cell} "
+            f"| {install_cell(r)} | {start_cell(r)} | {init_cell} "
             f"| {tool_count(r) or '-'} | {conformance_cell(r)} | {audit_cell(r)} |")
     lines += ["", "`측정 불가(서버 프로세스 종료)`: 시나리오 도중 서버 프로세스가 이미 종료되어, 응답을 "
               "k-mcp-qa 중계기가 대신 만든 경우다(중계기 오류 코드 -32099). 서버의 conformance 실패로 세지 않는다."]
@@ -220,7 +226,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
     lines += ["## 시험하지 않은 서버", "", "| 저장소 | 커밋 | 이유 |", "|---|---|---|"]
     lines += [f"| {s.repo} | `{s.sha[:10]}` | {s.reason} |" for s in skipped]
     out.mkdir(parents=True, exist_ok=True)
-    (out / "RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out / "RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8", errors="backslashreplace")
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
 
     fdir, ddir = out / "findings", out / "upstream-drafts"
@@ -237,7 +243,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
                 f"- 실행 명령: `{' '.join(r.get('command', []))}`, MCP SDK: {sdk_label(r)}",
                 f"- 툴 수: {tool_count(r)}, 원본 로그: `reports/raw/{sid}/`", ""]
         if not gs:
-            body.append("관찰된 항목이 없다.")
+            body.append(f"시험을 끝내지 못했다: {r['error']}" if r.get("error") else "관찰된 항목이 없다.")
         for origin in ("server", "sdk", "unknown"):
             og = [g for g in gs if g["origin"] == origin]
             if not og:
@@ -254,7 +260,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
                 if basis_line(g["code"]):
                     body.append(f"- {basis_line(g['code'])}")
                 body.append("")
-        (fdir / f"{sid}.md").write_text("\n".join(body) + "\n", encoding="utf-8")
+        (fdir / f"{sid}.md").write_text("\n".join(body) + "\n", encoding="utf-8", errors="backslashreplace")
 
         sg = [g for g in gs if g["origin"] == "server"]
         if not sg:
@@ -292,7 +298,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
                   "3. `initialize` 를 보낸 뒤 관찰마다 적은 툴과 입력으로 `tools/call` 을 보냅니다. "
                   "툴이 `-` 인 관찰은 툴 호출 전, 서버 시작이나 initialize 단계에서 나타납니다.", "",
                   "요청·응답 원문 로그(JSON-RPC 송수신 기록)는 필요하시면 첨부하겠습니다.", ""]
-        (ddir / f"{sid}.md").write_text("\n".join(draft), encoding="utf-8")
+        (ddir / f"{sid}.md").write_text("\n".join(draft), encoding="utf-8", errors="backslashreplace")
     return summary
 
 

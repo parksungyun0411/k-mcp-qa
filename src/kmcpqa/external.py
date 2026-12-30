@@ -23,7 +23,7 @@ import uvicorn
 from kmcpqa.bridge import StdioBridge
 from kmcpqa.manifest import ServerSpec, load
 from kmcpqa.sandbox import Workspace
-from kmcpqa.wire import WireSession
+from kmcpqa.wire import WireError, WireSession
 
 CONFORMANCE_VERSION = "0.1.16"
 CONFORMANCE_SCENARIOS = ["server-initialize", "ping", "tools-list"]
@@ -120,6 +120,8 @@ async def run_conformance(ws: Workspace, spec: ServerSpec, out: Path) -> dict:
             for f in sdir.rglob("checks.json"):
                 checks += json.loads(f.read_text())
             events = bridge.events[seen:]
+            if session.read_error:
+                raise WireError(session.read_error)
             # 중계기가 서버 대신 만든 응답이 있으면 이 시나리오는 서버를 잰 것이 아니다
             measurable = not any(e["kind"] in ("server_not_running", "server_exited") for e in events)
             results[scenario] = {"returncode": rc, "measurable": measurable, "bridge_events": events,
@@ -159,7 +161,8 @@ async def _main(args: argparse.Namespace) -> None:
         audit = await run_mcp_audit(ws, spec, tool_names, out)
         record["external"] = {"conformance_version": CONFORMANCE_VERSION, "conformance": conf,
                               "mcp_audit_sha": MCP_AUDIT_SHA, "mcp_audit": audit}
-        result_path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+        result_path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8",
+                               errors="backslashreplace")
 
 
 def main() -> None:

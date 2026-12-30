@@ -93,12 +93,12 @@ async def run_case(session: WireSession, case: Case, http: httpx.AsyncClient, ke
     except ToolFailure as e:
         return out | {"status": "direct_failed", "error": e.error.to_dict()}
     reply = await session.request("tools/call", {"name": case.tool, "arguments": case.args}, timeout_s)
-    if reply.kind != "result" or (reply.result or {}).get("isError"):
+    if reply.kind != "result" or not isinstance(reply.result, dict) or reply.result.get("isError"):
         error = (reply.error or {}).get("message") if reply.kind == "error" else None
         return out | {"status": "mcp_failed", "reply": reply.kind,
                       "text": scrub(text_of(reply.result), keys)[:300] if reply.result else None,
-                      "error": scrub(error.splitlines()[0], keys)[:300] if error else None}
-    shown = text_of(reply.result) or json.dumps((reply.result or {}).get("structuredContent"), ensure_ascii=False)
+                      "error": scrub(str(error).splitlines()[0], keys)[:300] if error else None}
+    shown = text_of(reply.result) or json.dumps(reply.result.get("structuredContent"), ensure_ascii=False)
     compared = compare(case, record, reply.result)
     status = "direct_empty" if compared["agree"] is None else "compared"
     return out | {"status": status, "text": scrub(shown, keys)[:2000]} | compared
@@ -141,7 +141,8 @@ async def _main(args: argparse.Namespace) -> None:
                 case = Case(c["tool"], c["args"], c["direct"], c["direct_args"], c["fields"])
                 results.append(await run_case(session, case, http, keys))
             await session.close()
-            (out_dir / f"{spec.id}.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
+            (out_dir / f"{spec.id}.json").write_text(
+                json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8", errors="backslashreplace")
             meta["servers"][spec.id] = {"sha_expected": spec.sha, "sha_tested": sha, "sdk": sdk_versions(ws, spec)}
             print(f"[{spec.id}] {sum(r.get('agree') is True for r in results)}/{len(results)} agree")
     (out_dir / "_run.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))

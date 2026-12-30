@@ -17,7 +17,7 @@ from kmcpqa.agreement import Case, compare, run_case, scrub
 from kmcpqa.direct.fake_upstream import build_fake_upstream, load_companies
 from kmcpqa.manifest import ServerSpec
 from kmcpqa.sandbox import Workspace
-from kmcpqa.wire import WireSession
+from kmcpqa.wire import Reply, WireSession
 
 FIX = Path(__file__).parent / "fixtures"
 CASE = Case(tool="status", args={"b_no": "0000000011"}, direct="nts_status",
@@ -73,6 +73,21 @@ async def test_direct_failure_is_not_counted_as_disagreement(upstream):
         out = await run_case(session, CASE, http, KEYS, bases={"nts": "http://127.0.0.1:9"})
     await session.close()
     assert out["status"] == "direct_failed"
+
+
+@pytest.mark.parametrize("message", [
+    {"result": ["x"]}, {"error": "boom"}, {"error": {"code": 1, "message": ["x"]}},
+    {"result": {"content": 5, "isError": True}},
+], ids=str)
+async def test_reply_of_wrong_type_is_a_failed_call(upstream, message):
+    """형이 다른 응답은 값이 다른 것(불일치)이 아니라 호출 실패로 센다."""
+    class Session:
+        async def request(self, *args):
+            return Reply("error" if "error" in message else "result", message)
+
+    async with httpx.AsyncClient() as http:
+        out = await run_case(Session(), CASE, http, KEYS, bases={"nts": f"{upstream}/nts"})
+    assert out["status"] == "mcp_failed"
 
 
 def test_compare_uses_structured_content_and_text():

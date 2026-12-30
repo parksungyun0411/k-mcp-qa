@@ -1,5 +1,6 @@
 """공통 시험을 픽스처 서버(SYNTHETIC)에 실제로 돌려 관찰 유형 분류를 확인한다."""
 
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -10,7 +11,7 @@ import pytest
 from kmcpqa.bridge import StdioBridge
 from kmcpqa.defects import TAXONOMY, findings
 from kmcpqa.probe import ProbeConfig, classify_call, full_probe, start_check
-from kmcpqa.wire import Reply, WireSession
+from kmcpqa.wire import Reply, WireError, WireSession
 
 FIXTURE = Path(__file__).parent / "fixtures" / "fixture_server.py"
 CFG = ProbeConfig(start_timeout_s=10, call_timeout_s=1.5, pause_s=0.05, idle_s=0.5)
@@ -112,6 +113,18 @@ async def test_bridge_reports_no_response_while_running():
     assert r.json()["error"]["data"]["bridge"] == "no_response"
 
 
+async def test_bridge_skips_a_line_it_cannot_parse():
+    code = """import sys
+sys.stdin.readline()
+print('{"jsonrpc": "2.0", "id": 1, "result": ' + '[' * 100000 + ']' * 100000 + '}', flush=True)
+sys.stdin.read()"""
+    session = WireSession([sys.executable, "-c", code])
+    await session.start()
+    raw = await StdioBridge(session, timeout_s=1).forward({"jsonrpc": "2.0", "id": 1, "method": "ping"})
+    await session.close()
+    assert json.loads(raw)["error"]["data"]["bridge"] == "no_response"
+
+
 async def test_bridge_passes_server_lines_through_unchanged():
     session = WireSession(argv("good"))
     await session.start()
@@ -135,3 +148,118 @@ async def test_transcript_records_both_directions(mode, tmp_path):
     await probe(mode, tmp_path)
     lines = (tmp_path / "wire.jsonl").read_text().splitlines()
     assert any('"dir": "send"' in x for x in lines) and any('"dir": "recv"' in x for x in lines)
+
+
+# 메서드별 응답 내용을 argv[1] 의 JSON 으로 받는다. "extra" 는 initialize 응답 앞에 그대로 쓰는 줄이다.
+SCRIPTED = """
+import json, sys
+replies = json.loads(sys.argv[1])
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "id" not in msg:
+        continue
+    if msg["method"] == "initialize" and "extra" in replies:
+        print(replies["extra"])
+    print(json.dumps({"jsonrpc": "2.0", "id": msg["id"]} | replies.get(msg["method"], {"result": {}})), flush=True)
+"""
+OK_TOOL = {"name": "ok_tool", "inputSchema": {"type": "object", "properties": {"q": {"type": "string"}},
+                                              "required": ["q"]}}
+REPLIES = {
+    "initialize": {"result": {"protocolVersion": "2025-11-25", "capabilities": {},
+                              "serverInfo": {"name": "x", "version": "0"}}},
+    "tools/list": {"result": {"tools": [OK_TOOL]}},
+    "tools/call": {"result": {"content": [{"type": "text", "text": "not found"}], "isError": True}},
+    "kmcpqa/unknown_method": {"error": {"code": -32601, "message": "Method not found"}},
+}
+
+
+async def scripted(tmp_path: Path, replies: dict, script: str = SCRIPTED) -> dict:
+    cfg = ProbeConfig(start_timeout_s=10, call_timeout_s=5, pause_s=0.05, idle_s=0)
+    res = await full_probe([sys.executable, "-c", script, json.dumps(REPLIES | replies)], None, {}, cfg, tmp_path)
+    return {"install": {"ok": True}, "probe": res}
+
+
+@pytest.mark.parametrize("replies", [
+    {"initialize": {"result": ["x"]}}, {"initialize": {"result": None}},
+    {"tools/list": {"result": ["x"]}}, {"tools/list": {"result": {"tools": "abc"}}},
+    {"tools/list": {"result": {"tools": 5}}},
+    {"tools/list": {"result": {"tools": ["x", None, {"inputSchema": {}}, OK_TOOL | {"name": ["y"]}]}}},
+    {"tools/call": {"result": ["x"]}}, {"tools/call": {"result": {"content": 5}}},
+    {"tools/call": {"result": {"content": [{"type": "text", "text": 5}]}}},
+    {"tools/call": {"error": "boom"}}, {"tools/call": {"error": {"code": "x", "message": ["y"]}}},
+    {"kmcpqa/unknown_method": {"error": ["x"]}},
+    {"extra": '{"jsonrpc": "2.0", "id": [1], "result": {}}'},
+], ids=str)
+async def test_fields_of_wrong_type_are_recorded_and_the_probe_finishes(tmp_path, replies):
+    codes = {f["code"] for f in findings(await scripted(tmp_path, {}))}
+    assert codes == {"P4"}  # 바꾸지 않은 응답에서는 P2 가 나오지 않는다
+    record = await scripted(tmp_path, replies)
+    assert "tools" in record["probe"]
+    assert "P2" in {f["code"] for f in findings(record)}
+
+
+@pytest.mark.parametrize("schema", [
+    {"required": True}, {"required": [["q"]]}, {"properties": ["q"], "required": ["q"]},
+    {"$schema": ["x"]}, {"$schema": 5},
+    {"properties": {"q": {"type": "integer", "minimum": "x"}}, "required": ["q"]},
+    {"properties": {"q": {"type": "array", "items": {}, "minItems": "x"}}, "required": ["q"]},
+    {"properties": {"q": {"enum": 5}}, "required": ["q"]}, {"properties": {"q": {"type": [["string"]]}}},
+], ids=str)
+async def test_broken_input_schema_does_not_stop_the_other_tools(tmp_path, schema):
+    tools = [{"name": "broken", "inputSchema": {"type": "object"} | schema}, OK_TOOL]
+    record = await scripted(tmp_path, {"tools/list": {"result": {"tools": tools}}})
+    broken, ok = record["probe"]["tools"]
+    assert broken["input_schema_problems"][0].startswith("metaschema")
+    assert set(ok["probes"]) == {"missing_required", "wrong_type", "valid"}
+    assert ("S1", "broken") in {(f["code"], f["tool"]) for f in findings(record)}
+
+
+async def test_malformed_message_is_recorded_when_initialize_gets_no_answer(tmp_path):
+    """initialize 응답의 id 가 배열이면 응답 없음(I2)으로만 남기지 않고 까닭을 함께 적는다."""
+    code = "import sys; sys.stdin.readline(); print('{\"jsonrpc\": \"2.0\", \"id\": [1], \"result\": {}}', flush=True)"
+    res = await full_probe([sys.executable, "-c", code + "; sys.stdin.read()"], None, {},
+                           ProbeConfig(start_timeout_s=1), tmp_path)
+    fs = findings({"install": {"ok": True}, "probe": res})
+    assert {f["code"] for f in fs} == {"I2", "P2"}
+    assert "id: [1] is not of type" in next(f["evidence"] for f in fs if f["code"] == "P2")
+
+
+@pytest.mark.parametrize("answers_first", [True, False])
+async def test_server_that_closes_stdout_is_restarted(tmp_path, answers_first):
+    """stdout 을 닫고 프로세스만 남은 서버. 닫게 만든 요청에 기록하고, 다음 요청은 새 프로세스로 보낸다."""
+    close = """    if msg["method"] == "kmcpqa/unknown_method":
+        import os, time
+        os.close(1)
+        time.sleep(60)
+"""
+    head, answer = SCRIPTED.split("    print(json.dumps(")
+    answer = "    print(json.dumps(" + answer
+    record = await scripted(tmp_path, {}, head + (answer + close if answers_first else close + answer))
+    um, ut = record["probe"]["unknown_method"], record["probe"]["unknown_tool"]
+    assert um["outcome"] == ("error" if answers_first else "closed")
+    assert um["alive_after"] is True and um["responsive_after"] is False
+    assert ut["outcome"] == "tool_error" and record["probe"]["restarts"] == 1
+    assert [f["tool"] for f in findings(record) if f["code"] == "P6"] == [None]
+
+
+async def test_probe_failure_leaves_no_server_process(tmp_path, monkeypatch):
+    """시험 코드가 예외로 끝나도 서버를 닫고 그때까지의 송수신 기록을 남긴다."""
+    opened = []
+    start = WireSession.start
+
+    async def spy(self):
+        opened.append(self)
+        await start(self)
+
+    def broken(self, line):
+        if len(self.transcript) > 4:
+            raise KeyError("bug")
+        receive(self, line)
+
+    receive = WireSession._receive
+    monkeypatch.setattr(WireSession, "start", spy)
+    monkeypatch.setattr(WireSession, "_receive", broken)
+    with pytest.raises(WireError):
+        await scripted(tmp_path, {})
+    assert len(opened) == 1 and not opened[0].alive()
+    assert "initialize" in (tmp_path / "wire.jsonl").read_text()

@@ -62,7 +62,7 @@ class StdioBridge:
                     continue
                 try:
                     got = json.loads(row["line"])
-                except ValueError:
+                except (ValueError, RecursionError):
                     continue
                 if isinstance(got, dict) and got.get("id") == mid and ("result" in got or "error" in got):
                     return row["line"]

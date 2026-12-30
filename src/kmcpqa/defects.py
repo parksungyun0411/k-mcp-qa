@@ -135,6 +135,10 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
         add("I1", None, f"step {failed.get('argv')} exit {failed.get('returncode')}")
         return out
     probe = record.get("probe") or {}
+    malformed = probe.get("malformed_messages") or {}
+    if malformed.get("count"):
+        first = malformed["sample"][0]
+        add("P2", None, f"stdout 메시지 {malformed['count']}개, e.g. {first['reason']}: {first['line']}")
     init = probe.get("initialize") or {}
     if init and init.get("outcome") != "result":
         tail = init.get("stderr_tail") or []

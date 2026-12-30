@@ -1,5 +1,6 @@
 """매니페스트, 샌드박스 프로파일, 입력 합성, 스키마 검사, 보고서 생성."""
 
+import argparse
 import asyncio
 import json
 import subprocess
@@ -14,7 +15,7 @@ from kmcpqa import runner
 from kmcpqa.attribution import from_text
 from kmcpqa.external import run_mcp_audit, tools_dir
 from kmcpqa.manifest import ServerSpec, load
-from kmcpqa.report import render, server_root
+from kmcpqa.report import load_results, render, server_root
 from kmcpqa.sandbox import PLACEHOLDER, Workspace, node_prefix, sandbox_profile
 from kmcpqa.specschema import check_json_schema, spec_errors
 from kmcpqa.synth import valid_args, wrong_type_args
@@ -318,6 +319,35 @@ def test_draft_has_install_repro_steps_and_variant_note(tmp_path, monkeypatch):
     assert f"`{'x' * 240}` (이하 생략)" in draft
     assert "1. 위 커밋을 받아 설치 명령을 실행합니다." in draft
     assert "uv run python -m kmcpqa.repro" in (tmp_path / "findings" / f"{sid}.md").read_text()
+
+
+def test_one_server_failure_does_not_stop_the_others(tmp_path, monkeypatch):
+    """시험 코드가 예외를 낸 서버는 오류로 적고 다음 서버로 넘어가되, 전체 실행은 실패로 끝난다."""
+    async def run_server(ws, spec, reports, cfg, reinstall):
+        if spec.id == "a":
+            raise RuntimeError("bug")
+        return {"id": spec.id, "repo": spec.repo, "install": {"ok": True}, "text": json.loads('"\\ud83d"')}
+
+    specs = [_spec(), replace(_spec(), id="b")]
+    monkeypatch.setattr(runner, "load", lambda path: (specs, []))
+    monkeypatch.setattr(runner, "run_server", run_server)
+    args = argparse.Namespace(manifest="x", only=None, reports=str(tmp_path), workdir=str(tmp_path / "work"),
+                              call_timeout=1, max_tools=0, reinstall=False)
+    with pytest.raises(SystemExit, match="a"):
+        asyncio.run(runner._main(args))
+    _, recs = load_results(tmp_path / "results")
+    assert recs["a"]["error"] == "RuntimeError: bug" and recs["b"]["text"] == json.loads('"\\ud83d"')
+    render({}, recs, ROOT / "servers.toml", tmp_path / "work", tmp_path)
+    assert "| 시험 중단 |" in (tmp_path / "RESULTS.md").read_text()
+    assert "RuntimeError: bug" in (tmp_path / "findings" / "a.md").read_text()
+
+
+def test_report_keeps_lone_surrogate_from_a_server(tmp_path, monkeypatch):
+    text = json.loads('"\\ud83d"')
+    monkeypatch.setattr("kmcpqa.report.findings", lambda r, root: [
+        {"code": "E1", "origin": "server", "where": [], "tool": "t", "args": {"q": text}, "evidence": text}])
+    render({}, {"a": {"id": "a", "repo": "o/r"}}, ROOT / "servers.toml", tmp_path / "work", tmp_path)
+    assert "\\ud83d" in (tmp_path / "upstream-drafts" / "a.md").read_text()
 
 
 def test_redact_tree_replaces_home_path(tmp_path):

@@ -14,6 +14,7 @@ import json
 import platform
 import shutil
 import subprocess
+import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -97,13 +98,23 @@ async def _main(args: argparse.Namespace) -> None:
     meta = {"run_at": datetime.now(UTC).isoformat(timespec="seconds"), "tools": tool_versions(),
             "protocol_version_requested": PROTOCOL_VERSION}
     (reports / "results" / "_run.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    failed = []
     for spec in servers:
         print(f"[{spec.id}] start", flush=True)
-        rec = await run_server(ws, spec, reports, cfg, args.reinstall)
-        (reports / "results" / f"{spec.id}.json").write_text(
-            json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+        try:
+            rec = await run_server(ws, spec, reports, cfg, args.reinstall)
+            text = json.dumps(rec, ensure_ascii=False, indent=1)
+        except Exception as e:  # 한 서버에서 난 예외로 나머지 서버의 시험까지 멈추지 않는다
+            traceback.print_exc()
+            failed.append(spec.id)
+            rec = {"id": spec.id, "repo": spec.repo, "sha_expected": spec.sha, "error": f"{type(e).__name__}: {e}"}
+            text = json.dumps(rec, ensure_ascii=False, indent=1)
+        # 짝 없는 서로게이트(이모지 중간에서 잘린 문자열)는 UTF-8 로 쓸 수 없어 \udXXX 로 쓴다
+        (reports / "results" / f"{spec.id}.json").write_text(text, encoding="utf-8", errors="backslashreplace")
         tools = (rec.get("probe") or {}).get("tools_list", {}).get("count")
         print(f"[{spec.id}] done install={rec.get('install', {}).get('ok')} tools={tools}", flush=True)
+    if failed:
+        raise SystemExit(f"시험을 끝내지 못한 서버: {', '.join(failed)}")
 
 
 def main() -> None:

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 from kmcpqa.manifest import load
@@ -43,6 +44,7 @@ def main() -> None:
     a = p.parse_args()
     out = asyncio.run(repro(a.server_id, a.method, json.loads(a.params), Path(a.manifest), Path(a.workdir),
                             a.timeout))
+    sys.stdout.reconfigure(errors="backslashreplace")  # 짝 없는 서로게이트가 든 응답도 출력한다
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 

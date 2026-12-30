@@ -43,9 +43,10 @@ class ProbeConfig:
 
 
 def text_of(result: dict | None) -> str:
-    if not isinstance(result, dict):
+    content = result.get("content") if isinstance(result, dict) else None
+    if not isinstance(content, list):
         return ""
-    parts = [c.get("text", "") for c in result.get("content") or [] if isinstance(c, dict)]
+    parts = [c.get("text", "") for c in content if isinstance(c, dict)]
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
@@ -71,29 +72,46 @@ def classify_call(reply) -> dict:
     return out
 
 
-async def _session(argv, cwd, env) -> WireSession:
-    s = WireSession(argv, cwd, env)
-    await s.start()
-    return s
-
-
 async def start_check(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
     """키 없는 환경에서 initialize 까지만 해 본다."""
-    s = await _session(argv, cwd, env)
-    reply = await s.initialize(cfg.start_timeout_s)
-    await asyncio.sleep(0.5)
-    out = {"initialize": reply.kind, "alive": s.alive(), "returncode": s.returncode,
-           "elapsed_ms": reply.elapsed_ms}
-    await s.close()
+    s = WireSession(argv, cwd, env)
+    try:
+        await s.start()
+        reply = await s.initialize(cfg.start_timeout_s)
+        await asyncio.sleep(0.5)
+        out = {"initialize": reply.kind, "alive": s.alive(), "returncode": s.returncode,
+               "elapsed_ms": reply.elapsed_ms}
+    finally:
+        await s.close()
+        s.dump(dump_dir)
     out["returncode"] = s.returncode if out["returncode"] is None and not out["alive"] else out["returncode"]
     out["stderr_tail"] = s.stderr[-5:]
-    s.dump(dump_dir)
     return out
 
 
 async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
+    sessions: list[WireSession] = []
+
+    async def open_session() -> WireSession:
+        sessions.append(WireSession(argv, cwd, env))
+        await sessions[-1].start()
+        return sessions[-1]
+
+    try:
+        res = await _full_probe(open_session, cfg, dump_dir)
+    except Exception:
+        for s in sessions[-1:]:  # 앞의 것은 새로 열기 전에 닫았다
+            await s.close()
+            s.dump(dump_dir)
+        raise
+    malformed = [m for s in sessions for m in s.malformed]
+    res["malformed_messages"] = {"count": len(malformed), "sample": malformed[:5]}
+    return res
+
+
+async def _full_probe(open_session, cfg: ProbeConfig, dump_dir: Path) -> dict:
     res: dict = {"restarts": 0}
-    s = await _session(argv, cwd, env)
+    s = await open_session()
     init = await s.initialize(cfg.start_timeout_s)
     res["initialize"] = {"outcome": init.kind, "elapsed_ms": init.elapsed_ms}
     if init.kind != "result":
@@ -107,17 +125,17 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
     res["idle_alive"] = s.alive()
     if not s.alive():
         res["idle_exit"] = {"returncode": s.returncode, "stderr_tail": s.stderr[-40:]}
-    ir = init.result or {}
+    ir = init.result if isinstance(init.result, dict) else {}
     res["initialize"].update({
         "protocolVersion": ir.get("protocolVersion"), "serverInfo": ir.get("serverInfo"),
-        "capabilities": ir.get("capabilities"), "spec_violations": spec_errors("InitializeResult", ir),
+        "capabilities": ir.get("capabilities"), "spec_violations": spec_errors("InitializeResult", init.result),
     })
 
     if not s.alive():
         await s.close()
         s.dump(dump_dir / "session_idle")
         res["restarts"] += 1
-        s = await _session(argv, cwd, env)
+        s = await open_session()
         await s.initialize(cfg.start_timeout_s)
     tools, pages, cursor, list_errors = [], 0, None, []
     while True:
@@ -127,8 +145,12 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
             list_errors.append(lr.kind)
             break
         list_errors += spec_errors("ListToolsResult", lr.result)
-        tools += (lr.result or {}).get("tools") or []
-        cursor = (lr.result or {}).get("nextCursor")
+        page = lr.result if isinstance(lr.result, dict) else {}
+        listed = page.get("tools")
+        # 이름이 문자열이 아닌 항목은 부를 수 없다. 위의 스키마 검사에 남는다.
+        tools += [t for t in listed if isinstance(t, dict) and isinstance(t.get("name"), str)] \
+            if isinstance(listed, list) else []
+        cursor = page.get("nextCursor")
         if not cursor or pages > 50:
             break
     res["tools_list"] = {"count": len(tools), "pages": pages, "spec_violations": list_errors[:10],
@@ -145,24 +167,24 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
         noise.extend(sess.stdout_noise)
         sess.dump(dump_dir / f"session{res['restarts']}")
         res["restarts"] += 1
-        sess = await _session(argv, cwd, env)
+        sess = await open_session()
         await sess.initialize(cfg.start_timeout_s)
         return sess
 
     async def checked(sess: WireSession, method: str, params: dict | None):
-        """요청 하나를 보내고, 그 뒤 프로세스가 살아 있는지 확인한다. 시간 초과였으면 ping 응답도 본다.
+        """요청 하나를 보내고, 그 뒤 프로세스가 살아 있는지 확인한다. 응답을 받지 못했으면 ping 응답도 본다.
         종료됐거나 응답하지 않으면 새 프로세스로 바꿔 다음 요청이 앞 요청의 영향을 받지 않게 한다."""
-        if not sess.alive():
+        if not sess.readable():
             sess = await restart(sess)
         before = len(sess.stderr)
         reply = await sess.request(method, params, cfg.call_timeout_s)
         await asyncio.sleep(cfg.pause_s)
         health: dict = {"alive_after": sess.alive()}
-        if sess.alive() and reply.kind == "timeout":
+        if sess.alive() and reply.kind in ("timeout", "closed"):
             pong = await sess.request("ping", None, cfg.health_timeout_s)
             health["responsive_after"] = pong.kind == "result"
         else:
-            health["responsive_after"] = sess.alive()
+            health["responsive_after"] = sess.readable()
         health["stderr_delta"] = sess.stderr[before:][-150:]
         if not health["responsive_after"]:
             sess = await restart(sess)
@@ -180,12 +202,14 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
     for tool in tools[: cfg.max_tools] if cfg.max_tools else tools:
         name = tool.get("name")
         schema = tool.get("inputSchema") or {}
+        required, properties = (schema.get("required"), schema.get("properties")) \
+            if isinstance(schema, dict) else (None, None)
         entry: dict = {
             "name": name,
             "input_dialect": schema_dialect(schema) if isinstance(schema, dict) else None,
             "input_schema_problems": check_json_schema(schema),
-            "required": list(schema.get("required") or []) if isinstance(schema, dict) else [],
-            "properties": sorted((schema.get("properties") or {}).keys()) if isinstance(schema, dict) else [],
+            "required": required if isinstance(required, list) else [],
+            "properties": sorted(properties) if isinstance(properties, dict) else [],
             "output_schema": "outputSchema" in tool,
             "annotations": tool.get("annotations"),
             "probes": {},
@@ -193,12 +217,15 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
         if "outputSchema" in tool:
             entry["output_schema_problems"] = check_json_schema(tool["outputSchema"])
         probes = []
-        if isinstance(schema, dict) and has_required(schema):
-            probes.append(("missing_required", {}))
-        if isinstance(schema, dict) and (wrong := wrong_type_args(schema)):
-            probes.append(("wrong_type", wrong))
         if isinstance(schema, dict):
-            va = valid_args(schema)
+            if has_required(schema):
+                probes.append(("missing_required", {}))
+            try:
+                if wrong := wrong_type_args(schema):
+                    probes.append(("wrong_type", wrong))
+                va = valid_args(schema)
+            except Exception:  # 형이 다른 키워드(예: "minimum": "x"). input_schema_problems 에 남는다
+                va = None
             if va is None:
                 entry["probes"]["valid"] = {"outcome": "unsynthesizable"}
             else:

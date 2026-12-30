@@ -47,6 +47,8 @@ def check_json_schema(schema: object) -> list[str]:
     """툴의 inputSchema/outputSchema 가 자기 방언의 메타스키마로 유효한지와 구조 일관성."""
     if not isinstance(schema, dict):
         return ["schema is not an object"]
+    if not isinstance(schema.get("$schema", ""), str):
+        return [f"metaschema: $schema is not a string: {schema['$schema']!r}"[:200]]
     problems = []
     cls = validators.validator_for(schema, default=Draft202012Validator)
     try:
@@ -56,16 +58,15 @@ def check_json_schema(schema: object) -> list[str]:
     props = schema.get("properties") or {}
     required = schema.get("required") or []
     if isinstance(required, list) and isinstance(props, dict):
-        missing = [r for r in required if r not in props]
+        missing = [r for r in required if isinstance(r, str) and r not in props]
         if missing:
             problems.append(f"required not in properties: {missing}")
     return problems
 
 
 def instance_errors(schema: dict, instance: object, limit: int = 5) -> list[str]:
-    cls = validators.validator_for(schema, default=Draft202012Validator)
     try:
-        v = cls(schema)
+        v = validators.validator_for(schema, default=Draft202012Validator)(schema)
         errs = list(v.iter_errors(instance))
     except Exception as e:  # 스키마 자체가 깨진 경우
         return [f"schema unusable: {e}"]
