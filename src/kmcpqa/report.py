@@ -28,6 +28,7 @@ from kmcpqa.defects import (
     group_causes,
 )
 from kmcpqa.manifest import ServerSpec, load
+from kmcpqa.sandbox import is_inside
 from kmcpqa.specschema import SPEC_SOURCE
 
 ORIGIN_LABEL = {"server": "서버 코드", "sdk": "SDK 기본 동작(확인)", "unknown": "출처 미확인"}
@@ -58,7 +59,7 @@ def server_root(workdir: Path, spec: ServerSpec | None) -> Path | None:
         return None
     root = workdir / spec.id / "src"
     root = root / spec.subdir if spec.subdir else root
-    return root if root.exists() else None
+    return root if root.exists() and is_inside(root, workdir / spec.id) else None
 
 
 def sdk_label(rec: dict) -> str:

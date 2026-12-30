@@ -4,7 +4,8 @@
 - 환경 변수는 비우고 PATH·HOME·TMPDIR·로캘·패키지 캐시 위치만 넣는다. 이 머신의 토큰·키는 넘기지 않는다.
 - macOS 에서는 sandbox-exec 로 감싼다: 그 서버의 작업 디렉터리와 시스템 임시 폴더(/private/var/folders) 밖 쓰기 금지,
   실제 HOME 내용 읽기 금지(uv 가 설치한 Python 인터프리터와 node 설치 경로만 예외, 파일 메타데이터 조회는 허용).
-  시험 코드가 샌드박스 밖에서 다시 여는 src/.git 과 logs 는 자기 것이라도 쓰지 못한다.
+  시험 코드가 샌드박스 밖에서 다시 여는 src/.git 과 logs(설치 로그, 설치 표시)는 자기 것이라도 쓰지 못한다.
+  그 밖에 서버가 쓸 수 있는 파일을 시험 코드가 읽을 때는 링크가 그 서버의 폴더 밖을 가리키면 읽지 않는다.
   다른 서버의 폴더와 _tools/ 를 읽는 것, 네트워크(패키지 설치와 기관 API 호출에 필요)는 막지 않는다.
 """
 
@@ -66,6 +67,11 @@ def sandbox_profile(workspace: Path, real_home: Path, python_dir: Path,
 """
 
 
+def is_inside(path: Path, root: Path) -> bool:
+    """링크를 모두 푼 뒤에도 path 가 root 안에 있는가."""
+    return path.resolve().is_relative_to(root.resolve())
+
+
 @dataclass
 class StepResult:
     argv: list[str]
@@ -93,6 +99,22 @@ class Workspace:
         p = self.dir(spec) / "logs"
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    def installed_marker(self, spec: ServerSpec) -> Path:
+        """설치가 끝났다는 표시. 서버가 링크로 바꿔치기하지 못하게 쓰기가 막힌 logs 에 둔다."""
+        return self.logs(spec) / "installed"
+
+    def read_text(self, spec: ServerSpec, path: Path) -> str:
+        """서버가 쓸 수 있는 파일을 샌드박스 밖에서 읽는다.
+
+        서버가 HOME 의 파일을 가리키는 링크를 두면 시험 코드가 대신 읽어 reports/ 로 옮기게 되므로 거부한다.
+        """
+        if not is_inside(path, self.dir(spec)):
+            raise PermissionError(f"{path}: 링크가 서버의 작업 디렉터리 밖을 가리킨다")
+        # 확인한 뒤에 링크로 바뀌어도 따라가지 않는다(macOS 의 O_NOFOLLOW_ANY 는 중간 경로의 링크까지 거부).
+        fd = os.open(path.resolve(), os.O_RDONLY | getattr(os, "O_NOFOLLOW_ANY", os.O_NOFOLLOW))
+        with open(fd, encoding="utf-8") as f:
+            return f.read()
 
     def env(self, spec: ServerSpec, key_mode: str = "placeholder") -> dict[str, str]:
         d = self.dir(spec)

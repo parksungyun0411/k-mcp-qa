@@ -33,12 +33,12 @@ def tool_versions() -> dict:
             "uv": v(["uv", "--version"]), "os": platform.platform()}
 
 
-def sdk_versions(root: Path) -> dict:
+def sdk_versions(ws: Workspace, spec: ServerSpec) -> dict:
     """설치된 MCP SDK 버전. 일부 동작은 서버 코드가 아니라 SDK 에서 온다."""
-    out = {}
+    out, root = {}, ws.cwd(spec)
     pkg = root / "node_modules" / "@modelcontextprotocol" / "sdk" / "package.json"
     if pkg.exists():
-        out["@modelcontextprotocol/sdk"] = json.loads(pkg.read_text())["version"]
+        out["@modelcontextprotocol/sdk"] = json.loads(ws.read_text(spec, pkg))["version"]
     for dist in root.glob(".venv/lib/python*/site-packages/*.dist-info"):
         name, _, version = dist.name[: -len(".dist-info")].rpartition("-")
         if name.lower() in ("mcp", "fastmcp"):
@@ -61,7 +61,7 @@ async def run_server(ws: Workspace, spec: ServerSpec, reports: Path, cfg: ProbeC
         record["error"] = "checkout sha mismatch"
         return record
 
-    marker = ws.dir(spec) / ".installed"
+    marker = ws.installed_marker(spec)
     if reinstall or not marker.exists():
         (ws.logs(spec) / "install.log").unlink(missing_ok=True)
         steps = await ws.install(spec)
@@ -76,7 +76,7 @@ async def run_server(ws: Workspace, spec: ServerSpec, reports: Path, cfg: ProbeC
     if not record["install"]["ok"]:
         return record
 
-    record["sdk"] = sdk_versions(ws.cwd(spec))
+    record["sdk"] = sdk_versions(ws, spec)
     argv = ws.wrap(spec, spec.command)
     cwd = ws.cwd(spec)
     record["start_without_key"] = await start_check(argv, cwd, ws.env(spec, "none"), cfg, raw / "nokey")

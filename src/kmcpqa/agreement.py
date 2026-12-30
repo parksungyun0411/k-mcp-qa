@@ -140,7 +140,7 @@ async def _main(args: argparse.Namespace) -> None:
             (out_dir / f"{spec.id}.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
             sha = subprocess.run(["git", "-C", str(ws.cwd(spec)), "rev-parse", "HEAD"], capture_output=True,
                                  text=True).stdout.strip()
-            meta["servers"][spec.id] = {"sha_expected": spec.sha, "sha_tested": sha, "sdk": sdk_versions(ws.cwd(spec))}
+            meta["servers"][spec.id] = {"sha_expected": spec.sha, "sha_tested": sha, "sdk": sdk_versions(ws, spec)}
             print(f"[{spec.id}] {sum(r.get('agree') is True for r in results)}/{len(results)} agree")
     (out_dir / "_run.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
 

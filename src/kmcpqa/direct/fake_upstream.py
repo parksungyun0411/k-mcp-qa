@@ -2,8 +2,9 @@
 
 실제 API의 경로·필드명·응답 봉투를 흉내 내되 값은 tests/fixtures 의 합성 데이터에서 온다.
 봉투 중 확인하지 못한 부분(금융위 JSON 최상위 키 "response", resultCode "00",
-corpRegMrktDcdNm 값)은 clients/fsc.py 의 가정을 그대로 따른다. 이 서버가 내는 숫자는
-테스트 단언일 뿐 프로젝트 결과가 아니다.
+corpRegMrktDcdNm 값)은 이 파일의 원본이 있는 vendor-check-agent 의 clients/fsc.py 가정을 그대로
+따른다. 그 클라이언트는 이 저장소로 가져오지 않아, 금융위 경로는 여기서 쓰지 않는다.
+이 서버가 내는 숫자는 테스트 단언일 뿐 프로젝트 결과가 아니다.
 """
 
 from __future__ import annotations

@@ -83,9 +83,10 @@ async def run_mcp_audit(ws: Workspace, spec: ServerSpec, tool_names: list[str], 
     rc, log = await _sh(ws.wrap(spec, argv), cwd=ws.cwd(spec), env=env, timeout_s=1800)
     (out / "mcp-audit.log").write_text(log, encoding="utf-8")
     report = None
-    if inside.exists():
-        (out / "mcp-audit.json").write_text(inside.read_text(), encoding="utf-8")
-        report = json.loads(inside.read_text())
+    if inside.is_symlink() or inside.exists():
+        text = ws.read_text(spec, inside)
+        (out / "mcp-audit.json").write_text(text, encoding="utf-8")
+        report = json.loads(text)
     return {"returncode": rc, "report": report}
 
 

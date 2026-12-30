@@ -1,5 +1,6 @@
 """매니페스트, 샌드박스 프로파일, 입력 합성, 스키마 검사, 보고서 생성."""
 
+import asyncio
 import json
 import subprocess
 import sys
@@ -8,8 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from kmcpqa import runner
+from kmcpqa.attribution import from_text
+from kmcpqa.external import run_mcp_audit, tools_dir
 from kmcpqa.manifest import ServerSpec, load
-from kmcpqa.report import render
+from kmcpqa.report import render, server_root
 from kmcpqa.sandbox import PLACEHOLDER, Workspace, node_prefix, sandbox_profile
 from kmcpqa.specschema import check_json_schema, spec_errors
 from kmcpqa.synth import valid_args, wrong_type_args
@@ -79,7 +83,7 @@ def test_sandbox_allows_writes_only_in_own_server_dir(two_servers):
               "echo x > new", "ln b/src/.git/config a/link && echo x >> a/link",
               # 자기 폴더 안이라도 시험 코드가 샌드박스 밖에서 다시 여는 것
               "echo x >> a/src/.git/config", "echo x > a/src/.git/hooks/post-checkout", "mv a/src a/src2", "mv a c",
-              "rm a/logs/install.log"]
+              "rm a/logs/install.log", "ln -s ../../b/src/.git/config a/logs/installed"]
     assert [s for s in denied if _sandboxed_sh(argv, s, ws.root)] == []
     assert {p: p.read_text() for p in ws.root.rglob("*") if p.is_file()} == before
     allowed = ["mkdir a/src/build && echo x > a/src/build/out.js", "echo x > a/home/f", "echo x > a/mcp-audit.json",
@@ -94,6 +98,95 @@ def test_server_cannot_widen_its_own_sandbox_profile(two_servers):
     argv = ws.wrap(a, [])
     _sandboxed_sh(argv, "for f in a/*.sb; do echo '(version 1)(allow default)' > $f; done", ws.root)
     assert not _sandboxed_sh(argv, "echo x > b/new", ws.root)
+
+
+def _spec(**kw) -> ServerSpec:
+    return ServerSpec("a", "o/r", "0" * 40, "MIT", "node", "-", kw.get("install", [["true"]]), ["node"], [])
+
+
+# 아래 테스트들은 서버가 자기 폴더에 폴더 밖을 가리키는 링크를 둔 경우다. 시험 코드는 샌드박스 밖에서 돌기 때문에
+# 링크를 따라가면 서버가 못 읽고 못 쓰는 파일을 대신 읽고 쓰게 된다.
+def test_install_marker_does_not_follow_server_symlink(tmp_path, monkeypatch):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("orig")
+    ws = Workspace(tmp_path / "work", use_sandbox=False)
+    spec = _spec(install=[["ln", "-s", str(outside), "../.installed"]])
+    ws.src(spec).mkdir(parents=True)
+
+    async def fetch(self, spec):
+        return spec.sha
+
+    async def no_probe(*args):
+        return {}
+
+    monkeypatch.setattr(Workspace, "fetch", fetch)
+    monkeypatch.setattr(runner, "start_check", no_probe)
+    monkeypatch.setattr(runner, "full_probe", no_probe)
+    first = asyncio.run(runner.run_server(ws, spec, tmp_path / "reports", None))
+    assert first["install"]["ok"] and "reused" not in first["install"]
+    assert outside.read_text() == "orig"
+    # 설치 표시는 남아 있어 두 번째 실행은 설치를 건너뛴다
+    assert asyncio.run(runner.run_server(ws, spec, tmp_path / "reports", None))["install"]["reused"]
+
+
+def _fake_mcp_audit(tmp_path: Path, write_report: str) -> tuple[Workspace, ServerSpec, Path]:
+    """--json 뒤의 경로를 $json 으로 받아 write_report 를 실행하는 가짜 mcp-audit."""
+    ws, spec, out = Workspace(tmp_path / "work", use_sandbox=False), _spec(), tmp_path / "out"
+    exe = tools_dir(ws) / "mcp-audit" / ".venv" / "bin" / "mcp-audit"
+    for d in (ws.src(spec), exe.parent, out):
+        d.mkdir(parents=True)
+    exe.write_text(f'#!/bin/sh\nwhile [ "$1" != --json ]; do shift; done\njson="$2"\n{write_report}\n')
+    exe.chmod(0o755)
+    return ws, spec, out
+
+
+def test_mcp_audit_report_is_copied(tmp_path):
+    ws, spec, out = _fake_mcp_audit(tmp_path, """echo '{"tool": "mcp-audit"}' > "$json" """)
+    assert asyncio.run(run_mcp_audit(ws, spec, [], out)) == {"returncode": 0, "report": {"tool": "mcp-audit"}}
+    assert json.loads((out / "mcp-audit.json").read_text()) == {"tool": "mcp-audit"}
+
+
+@pytest.mark.parametrize("target", ["secret.json", "missing.json"])
+def test_mcp_audit_report_symlink_is_refused(tmp_path, target):
+    (tmp_path / "secret.json").write_text('{"token": "FAKE"}')
+    ws, spec, out = _fake_mcp_audit(tmp_path, f'ln -s "{tmp_path / target}" "$json"')
+    with pytest.raises(PermissionError):
+        asyncio.run(run_mcp_audit(ws, spec, [], out))
+    assert not (out / "mcp-audit.json").exists()
+
+
+@pytest.mark.parametrize("link", ["node_modules", "node_modules/@modelcontextprotocol/sdk/package.json"])
+def test_sdk_version_symlink_is_refused(tmp_path, link):
+    pkg = Path("node_modules/@modelcontextprotocol/sdk/package.json")
+    outside, ws, spec = tmp_path / "outside", Workspace(tmp_path / "work", use_sandbox=False), _spec()
+    for base in (outside, ws.src(spec)):
+        (base / pkg).parent.mkdir(parents=True)
+        (base / pkg).write_text('{"version": "1.2.3"}')
+    assert runner.sdk_versions(ws, spec) == {"@modelcontextprotocol/sdk": "1.2.3"}
+    (ws.src(spec) / link).rename(tmp_path / "old")
+    (ws.src(spec) / link).symlink_to(outside / link)
+    with pytest.raises(PermissionError):
+        runner.sdk_versions(ws, spec)
+
+
+@pytest.mark.parametrize("link", ["app.py", "lib", ".venv/lib/python3.12/site-packages/mcp"])
+def test_attribution_does_not_search_through_symlinks(tmp_path, link):
+    outside, root = tmp_path / "outside", tmp_path / "src"
+    outside.mkdir()
+    (outside / "app.py").write_text('raise ValueError("registration required")\n')
+    (root / link).parent.mkdir(parents=True, exist_ok=True)
+    (root / link).symlink_to(outside / "app.py" if link == "app.py" else outside)
+    assert from_text("registration required", [], root)["where"] == []
+
+
+def test_attribution_skips_subdir_replaced_by_symlink(tmp_path):
+    spec = ServerSpec("a", "o/r", "0" * 40, "MIT", "python", "-", [["true"]], ["python"], [], subdir="sub")
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "work/a/src/sub").mkdir(parents=True)
+    assert server_root(tmp_path / "work", spec) == tmp_path / "work/a/src/sub"
+    (tmp_path / "work/a/src/sub").rmdir()
+    (tmp_path / "work/a/src/sub").symlink_to(tmp_path / "outside")
+    assert server_root(tmp_path / "work", spec) is None
 
 
 def test_wrap_limits_writes_to_the_server_dir(tmp_path):

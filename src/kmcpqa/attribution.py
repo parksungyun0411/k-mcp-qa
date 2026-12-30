@@ -16,6 +16,8 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from kmcpqa.sandbox import is_inside
+
 SOURCE_SUFFIXES = {".ts", ".js", ".mjs", ".py"}
 SERVER_EXCLUDE = {"node_modules", ".venv", "dist", "build", ".git", "tests", "test", "e2e", "__pycache__"}
 SDK_GLOBS = [  # fastmcp(독립 패키지)를 쓰는 서버는 그쪽 경로가 실제 실행 경로라 먼저 본다
@@ -36,6 +38,8 @@ def _walk(root: Path, exclude: set[str], suffixes: set[str] = SOURCE_SUFFIXES) -
     while stack:
         d = stack.pop()
         for p in d.iterdir():
+            if p.is_symlink():  # 서버가 폴더 밖을 가리키게 만들 수 있다
+                continue
             if p.is_dir():
                 if p.name not in exclude:
                     stack.append(p)
@@ -46,7 +50,7 @@ def _walk(root: Path, exclude: set[str], suffixes: set[str] = SOURCE_SUFFIXES) -
 def sdk_roots(server_root: Path) -> list[Path]:
     roots = []
     for g in SDK_GLOBS:
-        roots += [p for p in server_root.glob(g) if p.is_dir()]
+        roots += [p for p in server_root.glob(g) if p.is_dir() and is_inside(p, server_root)]
     return roots
 
 
