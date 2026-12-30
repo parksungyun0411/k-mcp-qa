@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import json
 import os
+import traceback
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -120,32 +121,44 @@ async def _main(args: argparse.Namespace) -> None:
     ws = Workspace(Path(args.workdir))
     out_dir = Path(args.reports) / "agreement"
     out_dir.mkdir(parents=True, exist_ok=True)
+    skipped = []
     meta: dict = {"run_at": datetime.now(UTC).isoformat(timespec="seconds"), "servers": {}}
     async with httpx.AsyncClient() as http:
         for spec in targets:
             needed = {v for c in spec.agreement for v in c["key_map"].values()}
             if not all(keys.get(k) for k in needed):
                 print(f"[{spec.id}] skip: missing {sorted(needed)}")
+                skipped.append(spec.id)
                 continue
             # 서버 폴더의 git 상태는 서버가 꾸밀 수 있어(subdir 안의 .git), 설치할 때 logs/ 에 적은 커밋을 본다.
             sha = ws.installed_sha(spec)
             if sha != spec.sha:
                 print(f"[{spec.id}] skip: installed commit is {sha}, not {spec.sha}; run kmcpqa.runner first")
+                skipped.append(spec.id)
                 continue
             session = WireSession(ws.wrap(spec, spec.command), ws.cwd(spec),
                                   server_env(spec, ws, keys, spec.agreement[0]["key_map"]))
-            await session.start()
-            await session.initialize()
             results = []
-            for c in spec.agreement:
-                case = Case(c["tool"], c["args"], c["direct"], c["direct_args"], c["fields"])
-                results.append(await run_case(session, case, http, keys))
-            await session.close()
+            try:
+                await session.start()
+                await session.initialize()
+                for c in spec.agreement:
+                    case = Case(c["tool"], c["args"], c["direct"], c["direct_args"], c["fields"])
+                    results.append(await run_case(session, case, http, keys))
+            except Exception as e:  # 한 서버에서 난 예외로 나머지 서버까지 멈추지 않는다
+                print(scrub(traceback.format_exc(), keys))
+                skipped.append(spec.id)
+                meta["servers"][spec.id] = {"error": scrub(f"{type(e).__name__}: {e}", keys)}
+                continue
+            finally:
+                await session.close()
             (out_dir / f"{spec.id}.json").write_text(
                 json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8", errors="backslashreplace")
             meta["servers"][spec.id] = {"sha_expected": spec.sha, "sha_tested": sha, "sdk": sdk_versions(ws, spec)}
             print(f"[{spec.id}] {sum(r.get('agree') is True for r in results)}/{len(results)} agree")
     (out_dir / "_run.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    if skipped:
+        raise SystemExit(f"비교하지 못한 서버(reports/agreement/ 에 있는 것은 이전 결과): {', '.join(skipped)}")
 
 
 def main() -> None:

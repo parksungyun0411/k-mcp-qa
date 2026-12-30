@@ -72,6 +72,14 @@ def classify_call(reply) -> dict:
     return out
 
 
+def _stdout_record(sessions: list[WireSession]) -> dict:
+    """응답으로 쓸 수 없던 stdout 줄. 관찰 P1(JSON-RPC 가 아닌 줄)·P2(규격에 맞지 않는 메시지)의 근거가 된다."""
+    noise = [line for s in sessions for line in s.stdout_noise]
+    malformed = [m for s in sessions for m in s.malformed]
+    return {"stdout_noise": {"count": len(noise), "sample": noise[:5]},
+            "malformed_messages": {"count": len(malformed), "sample": malformed[:5]}}
+
+
 async def start_check(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
     """키 없는 환경에서 initialize 까지만 해 본다."""
     s = WireSession(argv, cwd, env)
@@ -86,7 +94,7 @@ async def start_check(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
         s.dump(dump_dir)
     out["returncode"] = s.returncode if out["returncode"] is None and not out["alive"] else out["returncode"]
     out["stderr_tail"] = s.stderr[-5:]
-    return out
+    return out | _stdout_record([s])
 
 
 async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
@@ -104,9 +112,8 @@ async def full_probe(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
             await s.close()
             s.dump(dump_dir)
         raise
-    malformed = [m for s in sessions for m in s.malformed]
-    res["malformed_messages"] = {"count": len(malformed), "sample": malformed[:5]}
-    return res
+    res["server_initiated_messages"] = sum(len(s.server_messages) for s in sessions)
+    return res | _stdout_record(sessions)
 
 
 async def _full_probe(open_session, cfg: ProbeConfig, dump_dir: Path) -> dict:
@@ -160,11 +167,8 @@ async def _full_probe(open_session, cfg: ProbeConfig, dump_dir: Path) -> dict:
     res["ping"] = {"outcome": ping.kind, "spec_violations":
                    spec_errors("JSONRPCResultResponse", ping.message) if ping.message else []}
 
-    noise: list[str] = []
-
     async def restart(sess: WireSession) -> WireSession:
         await sess.close()
-        noise.extend(sess.stdout_noise)
         sess.dump(dump_dir / f"session{res['restarts']}")
         res["restarts"] += 1
         sess = await open_session()
@@ -242,9 +246,6 @@ async def _full_probe(open_session, cfg: ProbeConfig, dump_dir: Path) -> dict:
             entry["probes"][label] = c
         per_tool.append(entry)
     res["tools"] = per_tool
-    noise += s.stdout_noise
-    res["stdout_noise"] = {"count": len(noise), "sample": noise[:5]}
-    res["server_initiated_messages"] = len(s.server_messages)
     await s.close()
     s.dump(dump_dir)
     return res

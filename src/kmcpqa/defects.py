@@ -62,6 +62,8 @@ TAXONOMY: dict[str, tuple[str, str, str | None]] = {
     "H1": ("오류 처리", "응답 본문에 Python traceback 과 서버 파일 경로가 담김", None),
 }
 
+WITHOUT_KEY = "키 변수 없이 시작: "  # 키 변수를 넣지 않고 띄운 시험에서 나온 관찰의 근거 앞에 붙인다
+
 _ARG_COMPLAINT = re.compile(
     r"(필수|입력해|입력하|required|missing|must (be|provide|specify)|is not valid|형식|올바르지|"
     r"하나를|one of)", re.IGNORECASE)
@@ -135,10 +137,13 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
         add("I1", None, f"step {failed.get('argv')} exit {failed.get('returncode')}")
         return out
     probe = record.get("probe") or {}
-    malformed = probe.get("malformed_messages") or {}
-    if malformed.get("count"):
-        first = malformed["sample"][0]
-        add("P2", None, f"stdout 메시지 {malformed['count']}개, e.g. {first['reason']}: {first['line']}")
+    for when, res in ((WITHOUT_KEY, record.get("start_without_key") or {}), ("", probe)):
+        noise, malformed = res.get("stdout_noise") or {}, res.get("malformed_messages") or {}
+        if noise.get("count"):
+            add("P1", None, f"{when}{noise['count']} lines, e.g. {noise['sample'][0]!r}", message=noise["sample"][0])
+        if malformed.get("count"):
+            first = malformed["sample"][0]
+            add("P2", None, f"{when}stdout 메시지 {malformed['count']}개, e.g. {first['reason']}: {first['line']}")
     init = probe.get("initialize") or {}
     if init and init.get("outcome") != "result":
         tail = init.get("stderr_tail") or []
@@ -153,9 +158,6 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
         ie = probe.get("idle_exit") or {}
         tail = ie.get("stderr_tail") or []
         add("I3", None, f"exit {ie.get('returncode')}: {_exc_lines(tail)}", stderr=tail)
-    noise = probe.get("stdout_noise") or {}
-    if noise.get("count"):
-        add("P1", None, f"{noise['count']} lines, e.g. {noise.get('sample', [''])[0]!r}")
     for where in ("initialize", "tools_list", "ping"):
         v = (probe.get(where) or {}).get("spec_violations") or []
         if v:

@@ -8,6 +8,14 @@
 
 ## 서버 코드
 
+### P1 · stdout 에 JSON-RPC 가 아닌 줄을 씀 · 발생 1건
+
+- 툴: -
+- 소스 위치: 소스 위치 미확인
+- 예시 입력: `-`
+- 응답: "키 변수 없이 시작: 3 lines, e.g. 'Warning: API_KEY environment variable is not set'"
+- 재현: `uv run python -m kmcpqa.runner --only data-go-nts-business-verification-mcp1`
+
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: validate_business

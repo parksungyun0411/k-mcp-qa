@@ -42,7 +42,15 @@
   "alive": true,
   "returncode": null,
   "elapsed_ms": 7695.9,
-  "stderr_tail": []
+  "stderr_tail": [],
+  "stdout_noise": {
+   "count": 0,
+   "sample": []
+  },
+  "malformed_messages": {
+   "count": 0,
+   "sample": []
+  }
  },
  "probe": {
   "restarts": 1,
@@ -6292,7 +6300,11 @@
    "count": 0,
    "sample": []
   },
-  "server_initiated_messages": 176
+  "server_initiated_messages": 176,
+  "malformed_messages": {
+   "count": 0,
+   "sample": []
+  }
  },
  "finished_at": "2026-10-03T11:07:44+00:00",
  "external": {
@@ -6303,12 +6315,6 @@
     "measurable": true,
     "bridge_events": [],
     "checks": [
-     {
-      "id": "server-initialize",
-      "status": "SUCCESS",
-      "description": "Server responds to initialize request with valid structure",
-      "errorMessage": null
-     },
      {
       "id": "server-initialize",
       "status": "SUCCESS",
@@ -6327,12 +6333,6 @@
       "status": "SUCCESS",
       "description": "Server responds to ping requests",
       "errorMessage": null
-     },
-     {
-      "id": "ping",
-      "status": "SUCCESS",
-      "description": "Server responds to ping requests",
-      "errorMessage": null
      }
     ]
    },
@@ -6341,12 +6341,6 @@
     "measurable": true,
     "bridge_events": [],
     "checks": [
-     {
-      "id": "tools-list",
-      "status": "SUCCESS",
-      "description": "Server lists available tools with valid structure",
-      "errorMessage": null
-     },
      {
       "id": "tools-list",
       "status": "SUCCESS",

@@ -24,6 +24,7 @@ from kmcpqa.defects import (
     SPEC_TOOLS_ERRORS_QUOTE,
     SPEC_TOOLS_ERRORS_URL,
     TAXONOMY,
+    WITHOUT_KEY,
     findings,
     group_causes,
 )
@@ -72,20 +73,24 @@ def conformance_status(v: dict) -> str:
     statuses = [c["status"] for c in v.get("checks", [])]
     if not statuses:
         return "결과 없음"
-    return "통과" if all(s == "SUCCESS" for s in statuses) else "실패"
+    if not all(s == "SUCCESS" for s in statuses):
+        return "실패"
+    return "통과" if v.get("returncode") == 0 else f"도구 비정상 종료(코드 {v.get('returncode')})"
 
 
 def conformance_cell(rec: dict) -> str:
-    conf = (rec.get("external") or {}).get("conformance") or {}
+    ext = rec.get("external") or {}
+    conf = ext.get("conformance") or {}
     if not conf:
-        return "-"
+        return "시험 중단" if ext.get("error") else "-"
     return "<br>".join(f"{scenario} {conformance_status(v)}" for scenario, v in conf.items())
 
 
 def audit_cell(rec: dict) -> str:
-    rep = ((rec.get("external") or {}).get("mcp_audit") or {}).get("report")
+    ext = rec.get("external") or {}
+    rep = (ext.get("mcp_audit") or {}).get("report")
     if not rep:
-        return "-"
+        return "시험 중단" if ext.get("error") else "결과 없음" if ext.get("mcp_audit") else "-"
     c = Counter(r.get("status") for r in rep.get("results", []))
     return f"pass {c.get('pass', 0)} / fail {c.get('fail', 0)} / skip {c.get('skip', 0)}"
 
@@ -294,7 +299,9 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
             draft.append("")
         draft += ["## 재현", "",
                   "1. 위 커밋을 받아 설치 명령을 실행합니다.",
-                  "2. 키 변수에 실제 키가 아닌 값을 넣고 실행 명령으로 서버를 stdio 로 띄웁니다.",
+                  "2. 키 변수에 실제 키가 아닌 값을 넣고 실행 명령으로 서버를 stdio 로 띄웁니다."
+                  + (f" 응답이 `{WITHOUT_KEY.strip()}` 으로 시작하는 관찰은 키 변수를 넣지 않고 띄웁니다."
+                     if any(g["example"]["evidence"].startswith(WITHOUT_KEY) for g in sg) else ""),
                   "3. `initialize` 를 보낸 뒤 관찰마다 적은 툴과 입력으로 `tools/call` 을 보냅니다. "
                   "툴이 `-` 인 관찰은 툴 호출 전, 서버 시작이나 initialize 단계에서 나타납니다.", "",
                   "요청·응답 원문 로그(JSON-RPC 송수신 기록)는 필요하시면 첨부하겠습니다.", ""]
@@ -323,6 +330,12 @@ def main() -> None:
     a = p.parse_args()
     redact_tree(Path(a.reports), str(Path.home()))
     meta, recs = load_results(Path(a.reports) / "results")
+    if not recs:
+        raise SystemExit(f"{a.reports}/results/ 에 결과가 없습니다. make probe 를 먼저 실행하세요.")
+    specs = {s.id: s for s in load(Path(a.manifest))[0]}
+    if lost := [sid for sid, r in recs.items() if findings(r) and not server_root(Path(a.workdir), specs.get(sid))]:
+        raise SystemExit(f"{a.workdir} 에 서버 소스가 없어 관찰의 출처를 가릴 수 없습니다(보고서를 덮어쓰지 않음): "
+                         f"{', '.join(lost)}")
     render(meta, recs, Path(a.manifest), Path(a.workdir), Path(a.reports))
     print(f"→ {a.reports}/RESULTS.md ({len(recs)} servers)")
 

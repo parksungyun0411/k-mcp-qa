@@ -11,9 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from kmcpqa import runner
+from kmcpqa import external, report, repro, runner
 from kmcpqa.attribution import from_text
-from kmcpqa.external import run_mcp_audit, tools_dir
+from kmcpqa.defects import WITHOUT_KEY
+from kmcpqa.external import mcp_audit_dir, run_mcp_audit
 from kmcpqa.manifest import ServerSpec, load
 from kmcpqa.report import load_results, render, server_root
 from kmcpqa.sandbox import PLACEHOLDER, Workspace, node_prefix, sandbox_profile
@@ -154,7 +155,7 @@ def test_install_marker_does_not_follow_server_symlink(tmp_path, install_only):
 def _fake_mcp_audit(tmp_path: Path, write_report: str) -> tuple[Workspace, ServerSpec, Path]:
     """--json 뒤의 경로를 $json 으로 받아 write_report 를 실행하는 가짜 mcp-audit."""
     ws, spec, out = Workspace(tmp_path / "work", use_sandbox=False), _spec(), tmp_path / "out"
-    exe = tools_dir(ws) / "mcp-audit" / ".venv" / "bin" / "mcp-audit"
+    exe = mcp_audit_dir(ws) / ".venv" / "bin" / "mcp-audit"
     for d in (ws.src(spec), exe.parent, out):
         d.mkdir(parents=True)
     exe.write_text(f'#!/bin/sh\nwhile [ "$1" != --json ]; do shift; done\njson="$2"\n{write_report}\n')
@@ -340,6 +341,159 @@ def test_one_server_failure_does_not_stop_the_others(tmp_path, monkeypatch):
     render({}, recs, ROOT / "servers.toml", tmp_path / "work", tmp_path)
     assert "| 시험 중단 |" in (tmp_path / "RESULTS.md").read_text()
     assert "RuntimeError: bug" in (tmp_path / "findings" / "a.md").read_text()
+
+
+def _args(tmp_path: Path, **kw) -> argparse.Namespace:
+    return argparse.Namespace(**{"manifest": "x", "only": None, "reports": str(tmp_path / "reports"),
+                                 "workdir": str(tmp_path / "work"), "call_timeout": 1, "max_tools": 0,
+                                 "reinstall": False} | kw)
+
+
+def test_failed_checkout_ends_the_run_as_a_failure(tmp_path, monkeypatch):
+    async def no_checkout(self, spec):
+        return ""
+
+    monkeypatch.setattr(Workspace, "fetch", no_checkout)
+    monkeypatch.setattr(runner, "load", lambda path: ([_spec()], []))
+    with pytest.raises(SystemExit, match="a"):
+        asyncio.run(runner._main(_args(tmp_path)))
+    assert load_results(tmp_path / "reports/results")[1]["a"]["error"] == "checkout sha mismatch"
+
+
+def test_raw_logs_of_an_earlier_run_are_removed(tmp_path, install_only):
+    """다시 시작한 횟수가 줄면 이전 실행의 session<n>/ 이 새 기록 옆에 남는다."""
+    old = tmp_path / "reports/raw/a/probe/session3/wire.jsonl"
+    old.parent.mkdir(parents=True)
+    old.touch()
+    ws = Workspace(tmp_path / "work", use_sandbox=False)
+    ws.src(_spec()).mkdir(parents=True)
+    asyncio.run(runner.run_server(ws, _spec(), tmp_path / "reports", None))
+    assert not old.exists()
+
+
+@pytest.mark.parametrize("module", [runner, external])
+def test_unknown_server_name_is_an_error(tmp_path, monkeypatch, module):
+    monkeypatch.setattr(module, "load", lambda path: ([_spec()], []))
+    monkeypatch.setattr(external, "ensure_tools", None)
+    with pytest.raises(SystemExit, match="korea-stock"):
+        asyncio.run(module._main(_args(tmp_path, only=["korea-stock"])))
+
+
+SERVER = [sys.executable, str(Path(__file__).parent / "fixtures" / "fixture_server.py"), "good"]
+# -o 뒤의 폴더에 checks.json 을 쓰는 가짜 conformance
+PASSING = """while [ "$1" != -o ]; do shift; done
+mkdir -p "$2/new" && echo '[{"id": "x", "status": "SUCCESS"}]' > "$2/new/checks.json" """
+
+
+@pytest.fixture
+def run_external(tmp_path, monkeypatch):
+    """가짜 conformance·mcp-audit 으로 external 을 돌린다. (종료 메시지, 서버별 결과) 를 돌려준다."""
+    def run(conformance: str, specs: list[ServerSpec], audit: str = """echo '{"results": []}' > "$json" """) -> tuple:
+        ws, _, _ = _fake_mcp_audit(tmp_path, audit)
+        exe = external.conformance_dir(ws) / "node_modules" / ".bin" / "conformance"
+        exe.parent.mkdir(parents=True)
+        exe.write_text(f"#!/bin/sh\n{conformance}\n")
+        exe.chmod(0o755)
+        results = tmp_path / "reports/results"
+        results.mkdir(parents=True)
+        for spec in specs:
+            ws.src(spec).mkdir(parents=True, exist_ok=True)
+            old = {"conformance": {"ping": {"returncode": 0, "checks": [{"status": "SUCCESS"}]}}}
+            (results / f"{spec.id}.json").write_text(json.dumps(
+                {"id": spec.id, "probe": {"tools": [{"name": "t"}]}, "external": old}))
+            stale = tmp_path / "reports/raw" / spec.id / "external/conformance/ping/old/checks.json"
+            stale.parent.mkdir(parents=True)
+            stale.write_text('[{"id": "x", "status": "SUCCESS"}]')
+        monkeypatch.setattr(external, "load", lambda path: (specs, []))
+        monkeypatch.setattr(external, "Workspace", lambda root: ws)
+        message = None
+        try:
+            asyncio.run(external._main(_args(tmp_path)))
+        except SystemExit as e:
+            message = str(e)
+        return message, load_results(results)[1]
+
+    return run
+
+
+def test_external_tools_run_and_are_recorded(run_external):
+    message, recs = run_external(PASSING, [replace(_spec(), command=SERVER)])
+    assert message is None
+    assert report.conformance_cell(recs["a"]) == "server-initialize 통과<br>ping 통과<br>tools-list 통과"
+    assert [len(v["checks"]) for v in recs["a"]["external"]["conformance"].values()] == [1, 1, 1]
+
+
+def test_conformance_of_an_earlier_run_is_not_read_as_the_new_result(run_external):
+    message, recs = run_external("exit 1", [replace(_spec(), command=SERVER)])
+    assert "a" in message
+    assert "통과" not in report.conformance_cell(recs["a"]) and "결과 없음" in report.conformance_cell(recs["a"])
+
+
+def test_missing_mcp_audit_report_ends_as_a_failure(run_external):
+    message, recs = run_external(PASSING, [replace(_spec(), command=SERVER)], audit="exit 1")
+    assert "a" in message and report.audit_cell(recs["a"]) == "결과 없음"
+
+
+def test_external_failure_of_one_server_does_not_stop_the_others(run_external):
+    specs = [replace(_spec(), command=["/no/such/command"]), replace(_spec(), id="b", command=SERVER)]
+    message, recs = run_external(PASSING, specs)
+    assert "a" in message and "b" not in message
+    assert report.conformance_cell(recs["a"]) == report.audit_cell(recs["a"]) == "시험 중단"
+    assert "통과" in report.conformance_cell(recs["b"])
+
+
+def test_conformance_that_exits_abnormally_is_not_a_pass():
+    checks = [{"status": "SUCCESS"}]
+    assert report.conformance_status({"returncode": 0, "checks": checks}) == "통과"
+    assert report.conformance_status({"returncode": None, "checks": checks}) != "통과"
+    assert report.conformance_status({"returncode": 1, "checks": checks}) != "통과"
+
+
+def test_failed_tool_install_stops_before_any_server(tmp_path, monkeypatch):
+    calls = []
+
+    async def failing(argv, *args, **kw):
+        calls.append(argv)
+        return 128, "fatal: unable to access"
+
+    monkeypatch.setattr(external, "_sh", failing)
+    with pytest.raises(SystemExit, match="unable to access"):
+        asyncio.run(external.ensure_tools(Workspace(tmp_path, use_sandbox=False)))
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("records", [[], ["korea-stock-mcp"]], ids=["no-results", "no-sources"])
+def test_report_is_not_overwritten_without_results_or_sources(tmp_path, monkeypatch, records):
+    """서버 소스가 없으면 관찰의 출처를 가릴 수 없어, 출처가 모두 미확인인 보고서로 덮어쓰게 된다."""
+    (tmp_path / "results").mkdir()
+    for sid in records:
+        (tmp_path / "results" / f"{sid}.json").write_text(json.dumps(
+            {"id": sid, "repo": "o/r", "install": {"ok": False}}))
+    (tmp_path / "RESULTS.md").write_text("이전 보고서")
+    monkeypatch.setattr(sys, "argv", ["report", "--manifest", str(ROOT / "servers.toml"), "--reports", str(tmp_path),
+                                      "--workdir", str(tmp_path / "work")])
+    with pytest.raises(SystemExit) as e:
+        report.main()
+    assert e.value.code not in (0, None)
+    assert (tmp_path / "RESULTS.md").read_text() == "이전 보고서"
+
+
+def test_repro_refuses_a_server_that_is_not_installed(tmp_path, monkeypatch):
+    """설치하지 않은 서버는 응답 없이 끝나 I2·P6 이 재현된 것처럼 보인다."""
+    monkeypatch.setattr(repro, "load", lambda path: ([_spec()], []))
+    with pytest.raises(SystemExit, match="make probe"):
+        asyncio.run(repro.repro("a", "ping", {}, Path("x"), tmp_path, 1))
+
+
+def test_draft_says_which_observation_was_made_without_the_key(tmp_path, monkeypatch):
+    def draft(evidence):
+        monkeypatch.setattr("kmcpqa.report.findings", lambda r, root: [
+            {"code": "P1", "origin": "server", "where": [], "tool": None, "args": None, "evidence": evidence}])
+        render({}, {"a": {"id": "a", "repo": "o/r"}}, ROOT / "servers.toml", tmp_path / "work", tmp_path)
+        return (tmp_path / "upstream-drafts" / "a.md").read_text()
+
+    assert "키 변수를 넣지 않고" in draft(f"{WITHOUT_KEY}1 lines, e.g. 'x'")
+    assert "키 변수를 넣지 않고" not in draft("1 lines, e.g. 'x'")
 
 
 def test_report_keeps_lone_surrogate_from_a_server(tmp_path, monkeypatch):

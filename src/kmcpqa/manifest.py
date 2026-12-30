@@ -32,6 +32,13 @@ class Skipped:
     listed_as: str = ""
 
 
+def select(servers: list[ServerSpec], only: list[str] | None) -> list[ServerSpec]:
+    """--only 로 고른 서버. 목록에 없는 이름이면 아무것도 하지 않고 성공으로 끝나는 대신 멈춘다."""
+    if unknown := set(only or []) - {s.id for s in servers}:
+        raise SystemExit(f"매니페스트에 없는 서버: {', '.join(sorted(unknown))}")
+    return [s for s in servers if not only or s.id in only]
+
+
 def load(path: Path) -> tuple[list[ServerSpec], list[Skipped]]:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     servers = [ServerSpec(**s) for s in data.get("server", [])]

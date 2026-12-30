@@ -159,10 +159,15 @@ def run_main(tmp_path, monkeypatch):
     monkeypatch.setattr(agreement, "WireSession", NoServer)
     monkeypatch.setattr(agreement, "run_case", agree)
 
-    async def run():
-        await agreement._main(argparse.Namespace(manifest="-", workdir=ws.root, reports=tmp_path / "reports"))
+    def state():
         meta = json.loads((tmp_path / "reports/agreement/_run.json").read_text())
         return len(started), meta["servers"]
+
+    async def run():
+        await agreement._main(argparse.Namespace(manifest="-", workdir=ws.root, reports=tmp_path / "reports"))
+        return state()
+
+    run.state = state
 
     return ws, spec, run
 
@@ -184,4 +189,19 @@ async def test_server_without_matching_install_record_gets_no_key(run_main, inst
     ws, spec, run = run_main
     if installed:
         ws.installed_marker(spec).write_text(installed)
-    assert await run() == (0, {})
+    with pytest.raises(SystemExit, match="a"):  # 비교하지 못했으므로 성공으로 끝내지 않는다
+        await run()
+    assert run.state() == (0, {})
+
+
+async def test_failure_of_one_server_is_reported_after_the_others(run_main, monkeypatch):
+    ws, spec, run = run_main
+    ws.installed_marker(spec).write_text(spec.sha)
+
+    async def boom(*args):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(agreement, "run_case", boom)
+    with pytest.raises(SystemExit, match="a"):
+        await run()
+    assert run.state() == (1, {"a": {"error": "RuntimeError: bug"}})

@@ -15,13 +15,15 @@ import argparse
 import asyncio
 import json
 import shlex
+import shutil
 import socket
+import traceback
 from pathlib import Path
 
 import uvicorn
 
 from kmcpqa.bridge import StdioBridge
-from kmcpqa.manifest import ServerSpec, load
+from kmcpqa.manifest import ServerSpec, load, select
 from kmcpqa.sandbox import Workspace
 from kmcpqa.wire import WireError, WireSession
 
@@ -32,8 +34,13 @@ MCP_AUDIT_SHA = "b14487ff9af2ea539fa946755949173459c2cbb9"
 MCP_AUDIT_CHECKS = ["SCHEMA001", "RUNTIME001", "HYGIENE001"]
 
 
-def tools_dir(ws: Workspace) -> Path:
-    return ws.root / "_tools"
+# 폴더 이름에 버전을 넣어, 위의 고정 버전을 바꿨을 때 전에 설치한 것을 새 버전으로 적지 않게 한다.
+def mcp_audit_dir(ws: Workspace) -> Path:
+    return ws.root / "_tools" / f"mcp-audit-{MCP_AUDIT_SHA[:10]}"
+
+
+def conformance_dir(ws: Workspace) -> Path:
+    return ws.root / "_tools" / f"conformance-{CONFORMANCE_VERSION}"
 
 
 async def _sh(argv: list[str], cwd: Path | None = None, env: dict | None = None,
@@ -49,22 +56,27 @@ async def _sh(argv: list[str], cwd: Path | None = None, env: dict | None = None,
     return proc.returncode, out.decode(errors="replace")
 
 
+async def _install(argv: list[str], cwd: Path | None = None) -> None:
+    rc, log = await _sh(argv, cwd)
+    if rc != 0:
+        raise SystemExit(f"외부 도구 설치 실패: {shlex.join(argv)} (종료 코드 {rc})\n{log[-2000:]}")
+
+
 async def ensure_tools(ws: Workspace) -> None:
-    root = tools_dir(ws)
-    audit = root / "mcp-audit"
+    audit = mcp_audit_dir(ws)
     if not (audit / ".venv" / "bin" / "mcp-audit").exists():
-        root.mkdir(parents=True, exist_ok=True)
+        audit.parent.mkdir(parents=True, exist_ok=True)
         if not audit.exists():
-            await _sh(["git", "clone", "-q", MCP_AUDIT_REPO, str(audit)])
-        await _sh(["git", "-C", str(audit), "checkout", "-q", "--detach", MCP_AUDIT_SHA])
-        await _sh(["uv", "venv", "-q", "-p", "3.12", ".venv"], cwd=audit)
-        await _sh(["uv", "pip", "install", "-q", "-p", ".venv", "-e", "."], cwd=audit)
-    conf = root / "conformance"
+            await _install(["git", "clone", "-q", MCP_AUDIT_REPO, str(audit)])
+        await _install(["git", "-C", str(audit), "checkout", "-q", "--detach", MCP_AUDIT_SHA])
+        await _install(["uv", "venv", "-q", "-p", "3.12", ".venv"], cwd=audit)
+        await _install(["uv", "pip", "install", "-q", "-p", ".venv", "-e", "."], cwd=audit)
+    conf = conformance_dir(ws)
     if not (conf / "node_modules" / ".bin" / "conformance").exists():
         conf.mkdir(parents=True, exist_ok=True)
-        await _sh(["npm", "init", "-y"], cwd=conf)
-        await _sh(["npm", "install", "--ignore-scripts", "--no-audit", "--no-fund",
-                   f"@modelcontextprotocol/conformance@{CONFORMANCE_VERSION}"], cwd=conf)
+        await _install(["npm", "init", "-y"], cwd=conf)
+        await _install(["npm", "install", "--ignore-scripts", "--no-audit", "--no-fund",
+                        f"@modelcontextprotocol/conformance@{CONFORMANCE_VERSION}"], cwd=conf)
 
 
 async def run_mcp_audit(ws: Workspace, spec: ServerSpec, tool_names: list[str], out: Path) -> dict:
@@ -73,7 +85,7 @@ async def run_mcp_audit(ws: Workspace, spec: ServerSpec, tool_names: list[str], 
     server = ["/usr/bin/env", "-i", *[f"{k}={v}" for k, v in env.items()], *spec.command]
     inside = ws.dir(spec) / "mcp-audit.json"  # 샌드박스는 작업 디렉터리 안에만 쓸 수 있다
     inside.unlink(missing_ok=True)
-    argv = [str(tools_dir(ws) / "mcp-audit" / ".venv" / "bin" / "mcp-audit"), "run",
+    argv = [str(mcp_audit_dir(ws) / ".venv" / "bin" / "mcp-audit"), "run",
             "--server", shlex.join(server), "--json", str(inside),
             "--startup-timeout", "30", "--call-timeout", "20"]
     for c in MCP_AUDIT_CHECKS:
@@ -106,7 +118,7 @@ async def run_conformance(ws: Workspace, spec: ServerSpec, out: Path) -> dict:
     while not server.started:
         await asyncio.sleep(0.05)
     results = {}
-    conf_bin = str(tools_dir(ws) / "conformance" / "node_modules" / ".bin" / "conformance")
+    conf_bin = str(conformance_dir(ws) / "node_modules" / ".bin" / "conformance")
     try:
         for scenario in CONFORMANCE_SCENARIOS:
             sdir = out / "conformance" / scenario
@@ -137,32 +149,44 @@ async def run_conformance(ws: Workspace, spec: ServerSpec, out: Path) -> dict:
 
 
 async def _main(args: argparse.Namespace) -> None:
-    servers, _ = load(Path(args.manifest))
-    if args.only:
-        servers = [s for s in servers if s.id in set(args.only)]
+    servers = select(load(Path(args.manifest))[0], args.only)
     ws = Workspace(Path(args.workdir))
     await ensure_tools(ws)
     reports = Path(args.reports)
+    failed = []
     for spec in servers:
         result_path = reports / "results" / f"{spec.id}.json"
-        if not result_path.exists():
-            print(f"[{spec.id}] no probe result; run kmcpqa.runner first")
+        record = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {}
+        if not record or record.get("error"):
+            print(f"[{spec.id}] no finished probe result; run kmcpqa.runner first")
+            failed.append(spec.id)
             continue
-        record = json.loads(result_path.read_text())
         tool_names = [t["name"] for t in (record.get("probe") or {}).get("tools") or []]
         if not tool_names:
             print(f"[{spec.id}] no tools listed; skip external tools")
             continue
         out = reports / "raw" / spec.id / "external"
-        out.mkdir(parents=True, exist_ok=True)
-        print(f"[{spec.id}] conformance", flush=True)
-        conf = await run_conformance(ws, spec, out)
-        print(f"[{spec.id}] mcp-audit", flush=True)
-        audit = await run_mcp_audit(ws, spec, tool_names, out)
-        record["external"] = {"conformance_version": CONFORMANCE_VERSION, "conformance": conf,
-                              "mcp_audit_sha": MCP_AUDIT_SHA, "mcp_audit": audit}
+        # conformance 는 실행마다 새 하위 폴더에 쓴다. 이전 실행의 checks.json 을 새 결과로 읽지 않게 비운다.
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        ext: dict = {"conformance_version": CONFORMANCE_VERSION, "mcp_audit_sha": MCP_AUDIT_SHA}
+        try:
+            print(f"[{spec.id}] conformance", flush=True)
+            ext["conformance"] = await run_conformance(ws, spec, out)
+            print(f"[{spec.id}] mcp-audit", flush=True)
+            ext["mcp_audit"] = await run_mcp_audit(ws, spec, tool_names, out)
+        except Exception as e:  # 한 서버에서 난 예외로 나머지 서버까지 멈추지 않는다
+            traceback.print_exc()
+            ext["error"] = f"{type(e).__name__}: {e}"
+        # 도구가 판정을 남기지 못한 것도 실패로 센다. 서버를 불합격으로 판정한 것은 결과다.
+        if "error" in ext or not ext["mcp_audit"]["report"] or not all(
+                v["checks"] for v in ext["conformance"].values()):
+            failed.append(spec.id)
+        record["external"] = ext
         result_path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8",
                                errors="backslashreplace")
+    if failed:
+        raise SystemExit(f"외부 도구의 결과를 얻지 못한 서버: {', '.join(failed)}")
 
 
 def main() -> None:

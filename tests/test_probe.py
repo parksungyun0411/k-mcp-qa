@@ -9,10 +9,11 @@ import httpx
 import pytest
 
 from kmcpqa.bridge import StdioBridge
-from kmcpqa.defects import TAXONOMY, findings
+from kmcpqa.defects import TAXONOMY, WITHOUT_KEY, findings
 from kmcpqa.probe import ProbeConfig, classify_call, full_probe, start_check
 from kmcpqa.wire import Reply, WireError, WireSession
 
+ROOT = Path(__file__).parent.parent
 FIXTURE = Path(__file__).parent / "fixtures" / "fixture_server.py"
 CFG = ProbeConfig(start_timeout_s=10, call_timeout_s=1.5, pause_s=0.05, idle_s=0.5)
 
@@ -69,6 +70,64 @@ async def test_start_check_reports_exit(tmp_path):
 def test_place_name_with_error_word_is_not_an_error_marker(text, marker):
     reply = Reply("result", {"result": {"content": [{"type": "text", "text": text}]}})
     assert classify_call(reply)["error_marker"] == marker
+
+
+# 시작하면서 로그를 stdout 에 쓰는 서버. 키 변수를 확인해 안내 문구를 찍는 경우가 많다.
+NOISY = "print('Warning: API_KEY is not set', flush=True)\n"
+
+
+async def test_noise_without_a_key_is_an_observation(tmp_path):
+    """키를 넣으면 나오지 않는 줄이라, 키 없이 시작한 기록에서 뽑지 않으면 관찰에서 빠진다."""
+    started = await start_check([sys.executable, "-c", NOISY + SCRIPTED, json.dumps(REPLIES)], None, {}, CFG, tmp_path)
+    record = {"start_without_key": started} | await scripted(tmp_path, {})
+    p1 = [f for f in findings(record) if f["code"] == "P1"]
+    assert [f["evidence"] for f in p1] == [f"{WITHOUT_KEY}1 lines, e.g. 'Warning: API_KEY is not set'"]
+
+
+async def test_malformed_message_without_a_key_is_an_observation(tmp_path):
+    replies = REPLIES | {"extra": '{"jsonrpc": "2.0", "id": [1], "result": {}}'}
+    started = await start_check([sys.executable, "-c", SCRIPTED, json.dumps(replies)], None, {}, CFG, tmp_path)
+    p2 = [f for f in findings({"start_without_key": started}) if f["code"] == "P2"]
+    assert len(p2) == 1 and p2[0]["evidence"].startswith(WITHOUT_KEY)
+
+
+@pytest.mark.parametrize(("then", "codes"), [
+    ("sys.stdin.read()", {"I2", "P1"}),  # initialize 에 답하지 않는다
+    ("""sys.stdin.readline(); print('{"jsonrpc": "2.0", "id": 1, "result": {}}', flush=True)""", {"I3", "P1"}),
+])
+async def test_noise_is_counted_even_if_the_first_session_ends_early(tmp_path, then, codes):
+    """두 번째 프로세스부터는 조용한 서버. 첫 프로세스의 줄은 첫 기록에만 있다."""
+    marker = tmp_path / "started"
+    script = f"""import json, os, sys
+if not os.path.exists({str(marker)!r}):
+    open({str(marker)!r}, "w").close()
+    print("starting", flush=True)
+    {then}
+    sys.exit(1)
+""" + SCRIPTED
+    cfg = ProbeConfig(start_timeout_s=1, call_timeout_s=5, pause_s=0.05, idle_s=0.5)
+    res = await full_probe([sys.executable, "-c", script, json.dumps(REPLIES)], None, {}, cfg, tmp_path / "out")
+    assert res["stdout_noise"] == {"count": 1, "sample": ["starting"]}
+    assert codes <= {f["code"] for f in findings({"install": {"ok": True}, "probe": res})}
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "reports/results").glob("[!_]*.json")), ids=lambda p: p.stem)
+def test_committed_results_count_the_noise_in_the_committed_logs(path):
+    """reports/results/ 의 stdout 잡음 수가 reports/raw/ 의 송수신 기록과 같다."""
+    record = json.loads(path.read_text())
+    for name, res in (("nokey", record.get("start_without_key")), ("probe", record.get("probe"))):
+        if not res:  # 설치에 실패해 시작하지 않은 서버
+            continue
+        noise, malformed = [], []
+        for log in (ROOT / "reports/raw" / path.stem / name).rglob("wire.jsonl"):
+            session = WireSession([])
+            for row in map(json.loads, log.read_text().splitlines()):
+                if row["dir"] == "recv":
+                    session._receive(row["line"])
+            noise += session.stdout_noise
+            malformed += session.malformed
+        assert res["stdout_noise"] == {"count": len(noise), "sample": noise[:5]}
+        assert res["malformed_messages"] == {"count": len(malformed), "sample": malformed[:5]}
 
 
 def test_every_code_is_documented():

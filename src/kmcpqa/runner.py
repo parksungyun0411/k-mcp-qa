@@ -18,7 +18,7 @@ import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
-from kmcpqa.manifest import ServerSpec, load
+from kmcpqa.manifest import ServerSpec, load, select
 from kmcpqa.probe import ProbeConfig, full_probe, start_check
 from kmcpqa.sandbox import Workspace
 from kmcpqa.wire import PROTOCOL_VERSION
@@ -50,6 +50,7 @@ def sdk_versions(ws: Workspace, spec: ServerSpec) -> dict:
 async def run_server(ws: Workspace, spec: ServerSpec, reports: Path, cfg: ProbeConfig,
                      reinstall: bool = False) -> dict:
     raw = reports / "raw" / spec.id
+    shutil.rmtree(raw, ignore_errors=True)  # 이전 실행의 기록(session<n>/, external/)이 새 기록 옆에 남지 않게
     raw.mkdir(parents=True, exist_ok=True)
     record: dict = {"id": spec.id, "repo": spec.repo, "sha_expected": spec.sha,
                     "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -88,9 +89,7 @@ async def run_server(ws: Workspace, spec: ServerSpec, reports: Path, cfg: ProbeC
 
 
 async def _main(args: argparse.Namespace) -> None:
-    servers, _ = load(Path(args.manifest))
-    if args.only:
-        servers = [s for s in servers if s.id in set(args.only)]
+    servers = select(load(Path(args.manifest))[0], args.only)
     reports = Path(args.reports)
     (reports / "results").mkdir(parents=True, exist_ok=True)
     ws = Workspace(Path(args.workdir))
@@ -106,9 +105,10 @@ async def _main(args: argparse.Namespace) -> None:
             text = json.dumps(rec, ensure_ascii=False, indent=1)
         except Exception as e:  # 한 서버에서 난 예외로 나머지 서버의 시험까지 멈추지 않는다
             traceback.print_exc()
-            failed.append(spec.id)
             rec = {"id": spec.id, "repo": spec.repo, "sha_expected": spec.sha, "error": f"{type(e).__name__}: {e}"}
             text = json.dumps(rec, ensure_ascii=False, indent=1)
+        if rec.get("error"):
+            failed.append(spec.id)
         # 짝 없는 서로게이트(이모지 중간에서 잘린 문자열)는 UTF-8 로 쓸 수 없어 \udXXX 로 쓴다
         (reports / "results" / f"{spec.id}.json").write_text(text, encoding="utf-8", errors="backslashreplace")
         tools = (rec.get("probe") or {}).get("tools_list", {}).get("count")
