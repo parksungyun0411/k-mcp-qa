@@ -8,7 +8,7 @@
 
 ## 서버 코드
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 10건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 10건
 
 - 툴: get_apartment_rent, get_apartment_trades, get_apt_subscription_info, get_commercial_trade, get_officetel_rent, get_officetel_trades, get_single_house_rent, get_single_house_trades 외
 - 소스 위치: `src/real_estate/mcp_server/_helpers.py:66`, `src/real_estate/mcp_server/_helpers.py:69`, `src/real_estate/mcp_server/_helpers.py:73`
@@ -17,7 +17,7 @@
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_apartment_rent", "arguments": {"region_code": "11110", "year_month": "2024"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: get_apt_subscription_results
 - 소스 위치: `src/real_estate/mcp_server/tools/subscription.py:156`
@@ -28,7 +28,7 @@
 
 ## SDK 기본 동작(확인)
 
-### P3 · 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) — 발생 1건
+### P3 · 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) · 발생 1건
 
 - 툴: -
 - 소스 위치: `.venv/lib/python3.12/site-packages/mcp/shared/session.py:390`
@@ -37,7 +37,7 @@
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp kmcpqa/unknown_method '{}'`
 - 근거: [https://www.jsonrpc.org/specification#error_object](https://www.jsonrpc.org/specification#error_object) (JSON-RPC 2.0 오류 코드 표)
 
-### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 — 발생 1건
+### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 · 발생 1건
 
 - 툴: kmcpqa_no_such_tool
 - 소스 위치: `.venv/lib/python3.12/site-packages/mcp/server/fastmcp/tools/tool_manager.py:78`, `.venv/lib/python3.12/site-packages/mcp/server/fastmcp/tools/tool_manager.py:91`

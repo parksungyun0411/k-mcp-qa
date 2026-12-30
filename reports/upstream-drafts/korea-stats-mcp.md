@@ -19,7 +19,7 @@
 - 예시: 툴 `get_indicator`, 입력 `{}`
 - 응답: `properties=[] → MCP error -32602: Input validation error: Invalid arguments for tool get_indicator: Required at indicatorId
 Required at kind`
-- 소스 위치: `src/tools/indicators.ts:121`, `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:222` — tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
+- 소스 위치: `src/tools/indicators.ts:121`, `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:222` · tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 

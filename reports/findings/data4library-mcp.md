@@ -8,7 +8,7 @@
 
 ## 서버 코드
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 13건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 13건
 
 - 툴: get_book_detail, get_book_keywords, get_book_usage_analysis, get_library_info, get_mania_recommendations, get_monthly_keywords, get_reader_recommendations, get_reading_quantity 외
 - 소스 위치: 소스 위치 미확인
@@ -19,7 +19,7 @@
 
 ## SDK 기본 동작(확인)
 
-### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 — 발생 1건
+### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 · 발생 1건
 
 - 툴: kmcpqa_no_such_tool
 - 소스 위치: `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:104`

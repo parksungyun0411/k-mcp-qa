@@ -8,15 +8,15 @@
 
 ## 서버 코드
 
-### S4 · inputSchema 의 properties 가 비어 있는데 런타임은 특정 인자를 요구함 — 발생 1건
+### S4 · inputSchema 의 properties 가 비어 있는데 런타임은 특정 인자를 요구함 · 발생 1건
 
 - 툴: get_indicator
-- 소스 위치: `src/tools/indicators.ts:121`, `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:222` — tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
+- 소스 위치: `src/tools/indicators.ts:121`, `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:222` · tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
 - 예시 입력: `{}`
 - 응답: 'properties=[] → MCP error -32602: Input validation error: Invalid arguments for tool get_indicator: Required at indicatorId\nRequired at kind'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "get_indicator", "arguments": {}}'`
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: search_statistics
 - 소스 위치: `src/utils/errorHandler.ts:41`
@@ -25,7 +25,7 @@
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "search_statistics", "arguments": {"query": "서울"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: get_statistics_data
 - 소스 위치: 소스 위치 미확인
@@ -34,7 +34,7 @@
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "get_statistics_data", "arguments": {"orgId": "test", "tableId": "test", "objL1": "test", "periodType": "Y"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: compare_statistics
 - 소스 위치: 소스 위치 미확인
@@ -43,7 +43,7 @@
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "compare_statistics", "arguments": {"orgId": "test", "tableId": "test", "compareType": "period", "periodType": "Y"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: analyze_time_series
 - 소스 위치: 소스 위치 미확인
@@ -52,7 +52,7 @@
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "analyze_time_series", "arguments": {"orgId": "test", "tableId": "test", "objL1": "test", "periodType": "Y"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: get_table_info
 - 소스 위치: `src/utils/errorHandler.ts:41`
@@ -61,7 +61,7 @@
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "get_table_info", "arguments": {"orgId": "test", "tableId": "test"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: quick_stats
 - 소스 위치: 소스 위치 미확인
@@ -70,7 +70,7 @@
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "quick_stats", "arguments": {"query": "서울"}}'`
 - 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) — 발생 1건
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
 - 툴: quick_trend
 - 소스 위치: 소스 위치 미확인
@@ -81,7 +81,7 @@
 
 ## SDK 기본 동작(확인)
 
-### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 — 발생 1건
+### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 · 발생 1건
 
 - 툴: kmcpqa_no_such_tool
 - 소스 위치: `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:144`

@@ -8,7 +8,7 @@ mcp-audit: `Alpha-W0lf/mcp-audit@b14487ff9af2ea539fa946755949173459c2cbb9` (SCHE
 
 모든 서버는 실제 키 없이 실행했다. 키 변수에는 자리 표시자 문자열을 넣었다. 따라서 기관 API 를 실제로 부르는 호출은 인증 오류를 받는 것이 정상이며, 아래 표는 그 상황에서의 동작이다.
 
-관찰은 출처별로 나눈다. **서버 코드**: 응답 문구·스택이 서버 저장소 소스에서 확인되었거나 툴 핸들러가 만든 응답. **SDK 기본 동작(확인)**: 응답 문구·스택이 설치된 MCP SDK 소스에서만 확인됨 — 서버에 대한 관찰이 아니다. **출처 미확인**: 어느 쪽에서도 위치를 찾지 못함.
+관찰은 출처별로 나눈다. **서버 코드**: 응답 문구·스택이 서버 저장소 소스에서 확인되었거나 툴 핸들러가 만든 응답. **SDK 기본 동작(확인)**: 응답 문구·스택이 설치된 MCP SDK 소스에서만 확인됨. 서버에 대한 관찰이 아니다. **출처 미확인**: 어느 쪽에서도 위치를 찾지 못함.
 
 ## 서버별 요약
 
@@ -72,8 +72,8 @@ mcp-audit: `Alpha-W0lf/mcp-audit@b14487ff9af2ea539fa946755949173459c2cbb9` (SCHE
 | I3 | 설치·기동 | 자리 표시자 키로 시작한 뒤 요청 없이 5초 안에 프로세스가 종료됨 | - |
 | P1 | 프로토콜 | stdout 에 JSON-RPC 가 아닌 줄을 씀 | - |
 | P2 | 프로토콜 | 응답이 MCP 2025-11-25 JSON 스키마를 어김 | - |
-| P3 | 프로토콜 | 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) | JSON-RPC 2.0 오류 코드 표 — https://www.jsonrpc.org/specification#error_object |
-| P4 | 프로토콜 | 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 | 서술적 설명(규범 키워드 없음) — https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| P3 | 프로토콜 | 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) | JSON-RPC 2.0 오류 코드 표: https://www.jsonrpc.org/specification#error_object |
+| P4 | 프로토콜 | 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
 | P5 | 프로토콜 | tools/call 이 제한 시간 안에 응답하지 않음 | - |
 | P6 | 프로토콜 | 요청 하나를 받은 뒤 서버가 종료되거나 ping 에 응답하지 않음 | - |
 | S1 | 스키마 | inputSchema/outputSchema 가 메타스키마 검증을 통과하지 못함 | - |
@@ -83,14 +83,14 @@ mcp-audit: `Alpha-W0lf/mcp-audit@b14487ff9af2ea539fa946755949173459c2cbb9` (SCHE
 | R1 | 스키마-런타임 불일치 | 선언된 필수 인자를 빼고 호출해도 오류 없이 결과를 돌려줌 | - |
 | R2 | 스키마-런타임 불일치 | 선언과 다른 타입의 인자로 호출해도 오류 없이 결과를 돌려줌 | - |
 | R3 | 스키마-런타임 불일치 | 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 | - |
-| E1 | 오류 처리 | 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) | 서술적 설명(규범 키워드 없음) — https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
-| E2 | 오류 처리 | 기관 API 실패를 JSON-RPC 내부 오류(-32603)로 응답 | 서술적 설명(규범 키워드 없음) — https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
-| E3 | 오류 처리 | 입력 검증·파싱 오류를 isError 없는 결과로 응답 | 서술적 설명(규범 키워드 없음) — https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| E1 | 오류 처리 | 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| E2 | 오류 처리 | 기관 API 실패를 JSON-RPC 내부 오류(-32603)로 응답 | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| E3 | 오류 처리 | 입력 검증·파싱 오류를 isError 없는 결과로 응답 | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
 | H1 | 오류 처리 | 응답 본문에 Python traceback 과 서버 파일 경로가 담김 | - |
 
 ## 근거 문장 (원문 그대로)
 
-MCP 2025-11-25, Tools › Error Handling — https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling
+MCP 2025-11-25, Tools › Error Handling: https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling
 
 > Tools use two error reporting mechanisms:
 > 1. **Protocol Errors**: Standard JSON-RPC errors for issues like:
@@ -104,7 +104,7 @@ MCP 2025-11-25, Tools › Error Handling — https://modelcontextprotocol.io/spe
 
 이 절에는 MUST/SHOULD 같은 규범 키워드가 없다. P4·E1·E2·E3 은 이 서술과 다른 동작을 기록한 것이며 스펙 위반 판정이 아니다.
 
-JSON-RPC 2.0, Error object — https://www.jsonrpc.org/specification#error_object
+JSON-RPC 2.0, Error object: https://www.jsonrpc.org/specification#error_object
 
 > -32601 | Method not found | The method does not exist / is not available.
 

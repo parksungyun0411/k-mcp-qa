@@ -24,7 +24,7 @@
 
 - 예시: 툴 `resolve_corp_code`, 입력 `{}`
 - 응답: `missing_required: DART corpCode.xml → 비-ZIP 응답 (150B): <?xml version="1.0" encoding="UTF-8" standalone="yes"?><result><status>010</status><message>등록되지 않은 인증키입니다.</message></result>`
-- 소스 위치: `src/lib/dart-client.ts:67`, `src/server/mcp-server.ts:45`, `node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js:398` — 서버의 low-level CallTool 핸들러가 던진 예외를 SDK 프로토콜 계층이 -32603 으로 바꿈
+- 소스 위치: `src/lib/dart-client.ts:67`, `src/server/mcp-server.ts:45`, `node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js:398` · 서버의 low-level CallTool 핸들러가 던진 예외를 SDK 프로토콜 계층이 -32603 으로 바꿈
 - 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
 
 ## 재현

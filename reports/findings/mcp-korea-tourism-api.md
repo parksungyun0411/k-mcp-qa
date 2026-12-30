@@ -8,7 +8,7 @@
 
 ## SDK 기본 동작(확인)
 
-### P3 · 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) — 발생 1건
+### P3 · 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) · 발생 1건
 
 - 툴: -
 - 소스 위치: `.venv/lib/python3.12/site-packages/mcp/shared/session.py:367`
@@ -17,7 +17,7 @@
 - 재현: `uv run python -m kmcpqa.repro mcp-korea-tourism-api kmcpqa/unknown_method '{}'`
 - 근거: [https://www.jsonrpc.org/specification#error_object](https://www.jsonrpc.org/specification#error_object) (JSON-RPC 2.0 오류 코드 표)
 
-### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 — 발생 1건
+### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 · 발생 1건
 
 - 툴: kmcpqa_no_such_tool
 - 소스 위치: `.venv/lib/python3.12/site-packages/fastmcp/server/server.py:348`, `.venv/lib/python3.12/site-packages/fastmcp/server/server.py:609`, `.venv/lib/python3.12/site-packages/fastmcp/server/server.py:611`

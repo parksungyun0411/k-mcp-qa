@@ -116,7 +116,7 @@ def repro_cmd(server_id: str, f: dict) -> str:
 
 def where_text(g: dict) -> str:
     w = ", ".join(f"`{x}`" for x in (g.get("where") or [])) or "소스 위치 미확인"
-    return w + (f" — {g['note']}" if g.get("note") else "")
+    return w + (f" · {g['note']}" if g.get("note") else "")
 
 
 def tool_count(rec: dict) -> int:
@@ -152,7 +152,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
         "따라서 기관 API 를 실제로 부르는 호출은 인증 오류를 받는 것이 정상이며, "
         "아래 표는 그 상황에서의 동작이다.", "",
         "관찰은 출처별로 나눈다. **서버 코드**: 응답 문구·스택이 서버 저장소 소스에서 확인되었거나 툴 핸들러가 "
-        "만든 응답. **SDK 기본 동작(확인)**: 응답 문구·스택이 설치된 MCP SDK 소스에서만 확인됨 — 서버에 대한 "
+        "만든 응답. **SDK 기본 동작(확인)**: 응답 문구·스택이 설치된 MCP SDK 소스에서만 확인됨. 서버에 대한 "
         "관찰이 아니다. **출처 미확인**: 어느 쪽에서도 위치를 찾지 못함.", "",
         "## 서버별 요약", "",
         "| 서버 | 커밋 (날짜) | 라이선스 | MCP SDK | 설치 | 키 없이 시작 | initialize (협상 버전) | 툴 수 "
@@ -216,13 +216,13 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
 
     lines += ["", "## 관찰 유형", "", "| 코드 | 분류 | 내용 | 근거 |", "|---|---|---|---|"]
     for c, (cat, desc, key) in TAXONOMY.items():
-        lines.append(f"| {c} | {cat} | {desc} | {BASIS[key][1] + ' — ' + BASIS[key][0] if key else '-'} |")
+        lines.append(f"| {c} | {cat} | {desc} | {BASIS[key][1] + ': ' + BASIS[key][0] if key else '-'} |")
     lines += ["", "## 근거 문장 (원문 그대로)", "",
-              f"MCP 2025-11-25, Tools › Error Handling — {SPEC_TOOLS_ERRORS_URL}", "",
+              f"MCP 2025-11-25, Tools › Error Handling: {SPEC_TOOLS_ERRORS_URL}", "",
               *[f"> {ln}" for ln in SPEC_TOOLS_ERRORS_QUOTE.splitlines()], "",
               "이 절에는 MUST/SHOULD 같은 규범 키워드가 없다. P4·E1·E2·E3 은 이 서술과 다른 동작을 기록한 것이며 "
               "스펙 위반 판정이 아니다.", "",
-              f"JSON-RPC 2.0, Error object — {JSONRPC_URL}", "", f"> {JSONRPC_QUOTE}", ""]
+              f"JSON-RPC 2.0, Error object: {JSONRPC_URL}", "", f"> {JSONRPC_QUOTE}", ""]
     lines += ["## 시험하지 않은 서버", "", "| 저장소 | 커밋 | 이유 |", "|---|---|---|"]
     lines += [f"| {s.repo} | `{s.sha[:10]}` | {s.reason} |" for s in skipped]
     out.mkdir(parents=True, exist_ok=True)
@@ -253,7 +253,7 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
                 ex = g["example"]
                 args = json.dumps(ex["args"], ensure_ascii=False) if ex["args"] is not None else "-"
                 tools_ = ", ".join(sorted(g["tools"])[:8]) + (" 외" if len(g["tools"]) > 8 else "")
-                body += [f"### {g['code']} · {TAXONOMY[g['code']][1]} — 발생 {g['count']}건",
+                body += [f"### {g['code']} · {TAXONOMY[g['code']][1]} · 발생 {g['count']}건",
                          "", f"- 툴: {tools_ or '-'}", f"- 소스 위치: {where_text(g)}",
                          f"- 예시 입력: `{args}`", f"- 응답: {ex['evidence']!r}",
                          f"- 재현: `{repro_cmd(sid, ex)}`"]

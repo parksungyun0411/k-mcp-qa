@@ -350,6 +350,14 @@ def test_report_keeps_lone_surrogate_from_a_server(tmp_path, monkeypatch):
     assert "\\ud83d" in (tmp_path / "upstream-drafts" / "a.md").read_text()
 
 
+def test_generated_reports_have_no_em_dash(tmp_path, monkeypatch):
+    monkeypatch.setattr("kmcpqa.report.findings", lambda r, root: [
+        {"code": "E1", "origin": o, "where": ["a.py:1"], "note": "메모", "tool": "t", "args": {}, "evidence": "x"}
+        for o in ("server", "sdk", "unknown")])
+    render({}, {"a": {"id": "a", "repo": "o/r"}}, ROOT / "servers.toml", tmp_path / "work", tmp_path)
+    assert [p.name for p in tmp_path.rglob("*.md") if "—" in p.read_text()] == []
+
+
 def test_redact_tree_replaces_home_path(tmp_path):
     from kmcpqa.report import redact_tree
 
