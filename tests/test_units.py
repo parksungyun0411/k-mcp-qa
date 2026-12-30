@@ -155,6 +155,27 @@ def test_mcp_audit_report_symlink_is_refused(tmp_path, target):
     assert not (out / "mcp-audit.json").exists()
 
 
+def test_file_swapped_for_symlink_after_the_check_is_refused(tmp_path, monkeypatch):
+    """서버가 남긴 프로세스가 경로 확인과 읽기 사이에 파일을 링크로 바꾸는 경우."""
+    (tmp_path / "secret").write_text("FAKE")
+    ws, spec = Workspace(tmp_path / "work", use_sandbox=False), _spec()
+    ws.src(spec).mkdir(parents=True)
+    report = ws.dir(spec) / "mcp-audit.json"
+    report.write_text("{}")
+    resolve = Path.resolve
+
+    def resolve_then_swap(self, *args):
+        real = resolve(self, *args)
+        if self == report and not report.is_symlink():
+            report.unlink()
+            report.symlink_to(tmp_path / "secret")
+        return real
+
+    monkeypatch.setattr(Path, "resolve", resolve_then_swap)
+    with pytest.raises(OSError):
+        ws.read_text(spec, report)
+
+
 @pytest.mark.parametrize("link", ["node_modules", "node_modules/@modelcontextprotocol/sdk/package.json"])
 def test_sdk_version_symlink_is_refused(tmp_path, link):
     pkg = Path("node_modules/@modelcontextprotocol/sdk/package.json")

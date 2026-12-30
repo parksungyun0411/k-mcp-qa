@@ -109,10 +109,11 @@ class Workspace:
 
         서버가 HOME 의 파일을 가리키는 링크를 두면 시험 코드가 대신 읽어 reports/ 로 옮기게 되므로 거부한다.
         """
-        if not is_inside(path, self.dir(spec)):
+        real = path.resolve()
+        if not real.is_relative_to(self.dir(spec).resolve()):
             raise PermissionError(f"{path}: 링크가 서버의 작업 디렉터리 밖을 가리킨다")
         # 확인한 뒤에 링크로 바뀌어도 따라가지 않는다(macOS 의 O_NOFOLLOW_ANY 는 중간 경로의 링크까지 거부).
-        fd = os.open(path.resolve(), os.O_RDONLY | getattr(os, "O_NOFOLLOW_ANY", os.O_NOFOLLOW))
+        fd = os.open(real, os.O_RDONLY | getattr(os, "O_NOFOLLOW_ANY", os.O_NOFOLLOW))
         with open(fd, encoding="utf-8") as f:
             return f.read()
 
