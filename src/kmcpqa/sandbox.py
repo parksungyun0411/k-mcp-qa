@@ -101,8 +101,12 @@ class Workspace:
         return p
 
     def installed_marker(self, spec: ServerSpec) -> Path:
-        """설치가 끝났다는 표시. 서버가 링크로 바꿔치기하지 못하게 쓰기가 막힌 logs 에 둔다."""
+        """설치가 끝났다는 표시(설치한 커밋을 적는다). 서버가 고치지 못하게 쓰기가 막힌 logs 에 둔다."""
         return self.logs(spec) / "installed"
+
+    def installed_sha(self, spec: ServerSpec) -> str | None:
+        marker = self.installed_marker(spec)
+        return marker.read_text() if marker.exists() else None
 
     def read_text(self, spec: ServerSpec, path: Path) -> str:
         """서버가 쓸 수 있는 파일을 샌드박스 밖에서 읽는다.

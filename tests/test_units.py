@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -104,15 +105,9 @@ def _spec(**kw) -> ServerSpec:
     return ServerSpec("a", "o/r", "0" * 40, "MIT", "node", "-", kw.get("install", [["true"]]), ["node"], [])
 
 
-# 아래 테스트들은 서버가 자기 폴더에 폴더 밖을 가리키는 링크를 둔 경우다. 시험 코드는 샌드박스 밖에서 돌기 때문에
-# 링크를 따라가면 서버가 못 읽고 못 쓰는 파일을 대신 읽고 쓰게 된다.
-def test_install_marker_does_not_follow_server_symlink(tmp_path, monkeypatch):
-    outside = tmp_path / "outside.txt"
-    outside.write_text("orig")
-    ws = Workspace(tmp_path / "work", use_sandbox=False)
-    spec = _spec(install=[["ln", "-s", str(outside), "../.installed"]])
-    ws.src(spec).mkdir(parents=True)
-
+@pytest.fixture
+def install_only(monkeypatch):
+    """받기와 공통 시험을 건너뛰고 설치만 하는 run_server."""
     async def fetch(self, spec):
         return spec.sha
 
@@ -122,6 +117,32 @@ def test_install_marker_does_not_follow_server_symlink(tmp_path, monkeypatch):
     monkeypatch.setattr(Workspace, "fetch", fetch)
     monkeypatch.setattr(runner, "start_check", no_probe)
     monkeypatch.setattr(runner, "full_probe", no_probe)
+
+
+def test_install_record_follows_the_checked_out_commit(tmp_path, install_only):
+    """servers.toml 의 커밋을 바꾸면 다시 설치하고, 그 설치가 실패하면 이전 커밋의 기록을 남기지 않는다."""
+    ws, spec = Workspace(tmp_path / "work", use_sandbox=False), _spec()
+    ws.src(spec).mkdir(parents=True)
+
+    def install(**changes):
+        return asyncio.run(runner.run_server(ws, replace(spec, **changes), tmp_path / "reports", None))["install"]
+
+    assert install()["ok"] and ws.installed_marker(spec).read_text() == spec.sha
+    changed = install(sha="1" * 40)
+    assert changed["ok"] and "reused" not in changed
+    assert ws.installed_marker(spec).read_text() == "1" * 40
+    assert not install(sha="2" * 40, install=[["false"]])["ok"]
+    assert not ws.installed_marker(spec).exists()
+
+
+# 아래 테스트들은 서버가 자기 폴더에 폴더 밖을 가리키는 링크를 둔 경우다. 시험 코드는 샌드박스 밖에서 돌기 때문에
+# 링크를 따라가면 서버가 못 읽고 못 쓰는 파일을 대신 읽고 쓰게 된다.
+def test_install_marker_does_not_follow_server_symlink(tmp_path, install_only):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("orig")
+    ws = Workspace(tmp_path / "work", use_sandbox=False)
+    spec = _spec(install=[["ln", "-s", str(outside), "../.installed"]])
+    ws.src(spec).mkdir(parents=True)
     first = asyncio.run(runner.run_server(ws, spec, tmp_path / "reports", None))
     assert first["install"]["ok"] and "reused" not in first["install"]
     assert outside.read_text() == "orig"

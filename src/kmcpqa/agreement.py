@@ -16,7 +16,6 @@ import argparse
 import asyncio
 import json
 import os
-import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -128,6 +127,11 @@ async def _main(args: argparse.Namespace) -> None:
             if not all(keys.get(k) for k in needed):
                 print(f"[{spec.id}] skip: missing {sorted(needed)}")
                 continue
+            # 서버 폴더의 git 상태는 서버가 꾸밀 수 있어(subdir 안의 .git), 설치할 때 logs/ 에 적은 커밋을 본다.
+            sha = ws.installed_sha(spec)
+            if sha != spec.sha:
+                print(f"[{spec.id}] skip: installed commit is {sha}, not {spec.sha}; run kmcpqa.runner first")
+                continue
             session = WireSession(ws.wrap(spec, spec.command), ws.cwd(spec),
                                   server_env(spec, ws, keys, spec.agreement[0]["key_map"]))
             await session.start()
@@ -138,8 +142,6 @@ async def _main(args: argparse.Namespace) -> None:
                 results.append(await run_case(session, case, http, keys))
             await session.close()
             (out_dir / f"{spec.id}.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
-            sha = subprocess.run(["git", "-C", str(ws.cwd(spec)), "rev-parse", "HEAD"], capture_output=True,
-                                 text=True).stdout.strip()
             meta["servers"][spec.id] = {"sha_expected": spec.sha, "sha_tested": sha, "sdk": sdk_versions(ws, spec)}
             print(f"[{spec.id}] {sum(r.get('agree') is True for r in results)}/{len(results)} agree")
     (out_dir / "_run.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
