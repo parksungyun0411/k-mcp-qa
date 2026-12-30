@@ -73,7 +73,7 @@ mcp-audit: `Alpha-W0lf/mcp-audit@b14487ff9af2ea539fa946755949173459c2cbb9` (SCHE
 | P1 | 프로토콜 | stdout 에 JSON-RPC 가 아닌 줄을 씀 | - |
 | P2 | 프로토콜 | 응답이 MCP 2025-11-25 JSON 스키마를 어김 | - |
 | P3 | 프로토콜 | 알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답) | JSON-RPC 2.0 오류 코드 표: https://www.jsonrpc.org/specification#error_object |
-| P4 | 프로토콜 | 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| P4 | 프로토콜 | 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 | 스키마 CallToolResult.isError 설명의 소문자 should: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json<br>Tools › Error Handling 의 분류: https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
 | P5 | 프로토콜 | tools/call 이 제한 시간 안에 응답하지 않음 | - |
 | P6 | 프로토콜 | 요청 하나를 받은 뒤 서버가 종료되거나 ping 에 응답하지 않음 | - |
 | S1 | 스키마 | inputSchema/outputSchema 가 메타스키마 검증을 통과하지 못함 | - |
@@ -83,12 +83,20 @@ mcp-audit: `Alpha-W0lf/mcp-audit@b14487ff9af2ea539fa946755949173459c2cbb9` (SCHE
 | R1 | 스키마-런타임 불일치 | 선언된 필수 인자를 빼고 호출해도 오류 없이 결과를 돌려줌 | - |
 | R2 | 스키마-런타임 불일치 | 선언과 다른 타입의 인자로 호출해도 오류 없이 결과를 돌려줌 | - |
 | R3 | 스키마-런타임 불일치 | 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 | - |
-| E1 | 오류 처리 | 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
-| E2 | 오류 처리 | 기관 API 실패를 JSON-RPC 내부 오류(-32603)로 응답 | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
-| E3 | 오류 처리 | 입력 검증·파싱 오류를 isError 없는 결과로 응답 | 서술적 설명(규범 키워드 없음): https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| E1 | 오류 처리 | 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) | 스키마 CallToolResult.isError 설명의 SHOULD(권고): https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json<br>Tools › Error Handling 의 분류: https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| E2 | 오류 처리 | 기관 API 실패를 JSON-RPC 내부 오류(-32603)로 응답 | 스키마 CallToolResult.isError 설명의 SHOULD(권고): https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json<br>Tools › Error Handling 의 분류: https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
+| E3 | 오류 처리 | 입력 검증·파싱 오류를 isError 없는 결과로 응답 | 스키마 CallToolResult.isError 설명의 SHOULD(권고): https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json<br>Tools › Error Handling 의 분류: https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling |
 | H1 | 오류 처리 | 응답 본문에 Python traceback 과 서버 파일 경로가 담김 | - |
 
+근거가 `-` 인 항목은 이 보고서에 규격 문장을 옮겨 적지 않은 것이다. 규격에 관련 요구가 없다는 뜻이 아니다.
+
 ## 근거 문장 (원문 그대로)
+
+MCP 2025-11-25 스키마, `CallToolResult.isError` 설명: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json
+
+> Any errors that originate from the tool SHOULD be reported inside the result object, with `isError` set to true, _not_ as an MCP protocol-level error response.
+
+> However, any errors in _finding_ the tool, an error indicating that the server does not support tool calls, or any other exceptional conditions, should be reported as an MCP error response.
 
 MCP 2025-11-25, Tools › Error Handling: https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling
 
@@ -102,7 +110,7 @@ MCP 2025-11-25, Tools › Error Handling: https://modelcontextprotocol.io/specif
 >    - Input validation errors (e.g., date in wrong format, value out of range)
 >    - Business logic errors
 
-이 절에는 MUST/SHOULD 같은 규범 키워드가 없다. P4·E1·E2·E3 은 이 서술과 다른 동작을 기록한 것이며 스펙 위반 판정이 아니다.
+E1·E2·E3 은 스키마의 SHOULD(권고)와 다른 동작이고, P4 는 소문자 should 로 적힌 문장과 다른 동작이다. Tools › Error Handling 에서 옮긴 분류에는 규범 키워드가 없다. 위 문장들은 MUST(필수)가 아니어서 스펙 위반으로 세지 않고 관찰로 적었다.
 
 JSON-RPC 2.0, Error object: https://www.jsonrpc.org/specification#error_object
 

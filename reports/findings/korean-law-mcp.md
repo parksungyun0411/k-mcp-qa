@@ -15,7 +15,7 @@
 - 예시 입력: `{}`
 - 응답: 'tool_error: Unknown tool: kmcpqa_no_such_tool'
 - 재현: `uv run python -m kmcpqa.repro korean-law-mcp tools/call '{"name": "kmcpqa_no_such_tool", "arguments": {}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 소문자 should](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### R3 · 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 · 발생 1건
 

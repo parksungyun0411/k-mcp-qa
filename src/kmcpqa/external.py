@@ -178,7 +178,7 @@ async def _main(args: argparse.Namespace) -> None:
         except Exception as e:  # 한 서버에서 난 예외로 나머지 서버까지 멈추지 않는다
             traceback.print_exc()
             ext["error"] = f"{type(e).__name__}: {e}"
-        # 도구가 판정을 남기지 못한 것도 실패로 센다. 서버를 불합격으로 판정한 것은 결과다.
+        # 도구가 판정을 남기지 못한 것도 실패로 센다. 서버가 탈락했다는 판정은 결과다.
         if "error" in ext or not ext["mcp_audit"]["report"] or not all(
                 v["checks"] for v in ext["conformance"].values()):
             failed.append(spec.id)

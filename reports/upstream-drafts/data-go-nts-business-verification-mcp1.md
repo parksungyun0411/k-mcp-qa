@@ -29,7 +29,7 @@
   "business_number": "1248100998"
 }`
 - 소스 위치: `data_go_mcp/nts_business_verification/api_client.py:98`
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -41,7 +41,7 @@
   ]
 }`
 - 소스 위치: `data_go_mcp/nts_business_verification/api_client.py:98`
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 입력 검증·파싱 오류를 isError 없는 결과로 응답 (발생 1건)
 
@@ -51,7 +51,7 @@
   "hint": "올바른 JSON 형식으로 입력해주세요."
 }`
 - 소스 위치: `data_go_mcp/nts_business_verification/server.py:237`
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ## 재현
 

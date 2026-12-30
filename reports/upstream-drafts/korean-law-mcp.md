@@ -19,7 +19,7 @@
 - 예시: 툴 `kmcpqa_no_such_tool`, 입력 `{}`
 - 응답: `tool_error: Unknown tool: kmcpqa_no_such_tool`
 - 소스 위치: `src/tool-registry.ts:884`
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴을 찾지 못한 오류를 MCP 오류 응답으로 알려야 한다고 적습니다(소문자 should). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 알 수 없는 툴을 Protocol Errors 의 예로 듭니다. 필수(MUST)로 적힌 요구는 아니라서 의도된 동작일 수 있습니다.
 
 ### 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 (발생 1건)
 

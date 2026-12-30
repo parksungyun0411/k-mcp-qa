@@ -39,7 +39,7 @@ Required at kind`
   "code": "11"
 }`
 - 소스 위치: `src/utils/errorHandler.ts:41`
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -53,7 +53,7 @@ Required at kind`
   "data": [],
   "validationLevel": "u` (이하 생략)
 - 소스 위치: 소스 위치 미확인
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -69,7 +69,7 @@ Required at kind`
     "tableId": "test",
     "sourceUrl": "htt` (이하 생략)
 - 소스 위치: 소스 위치 미확인
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -84,7 +84,7 @@ Required at kind`
     "tableId": "test",
     "sourceUrl": "https://kosis.kr/openapi/Param` (이하 생략)
 - 소스 위치: 소스 위치 미확인
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -99,7 +99,7 @@ Required at kind`
   "usageHint": "알 수 없는 오류가 발생했습니다."
 }`
 - 소스 위치: `src/utils/errorHandler.ts:41`
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -109,7 +109,7 @@ Required at kind`
   "answer": "\"서울\"에 대한 빠른 조회가 지원되지 않습니다.",
   "note": "📊 지원 키워드 (카테고리별 대표 예시):\n• 인구/출산: 인구, 출산율, 출생아수, 사망률, 기대수명\n• 고령화: 고령인구, 노인인구, 노령화지수, 65세이상인구\n• 고용/노동: 실업률, 고용률, 취업자수, 임금\n• 경제: GDP, G` (이하 생략)
 - 소스 위치: 소스 위치 미확인
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
@@ -125,7 +125,7 @@ Required at kind`
   "insights": [],
   "note": "지원 키워드: 인구, 총` (이하 생략)
 - 소스 위치: 소스 위치 미확인
-- 참고: MCP 2025-11-25 Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 의 서술과 다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
 ## 재현
 

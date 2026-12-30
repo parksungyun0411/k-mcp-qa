@@ -23,7 +23,7 @@
 - 예시 입력: `{"query": "서울"}`
 - 응답: 'marker=\'"success": false\': {\n  "totalCount": 0,\n  "results": [],\n  "queryAnalysis": {\n    "topics": [],\n    "regions": [\n      "11"\n    ],\n    "intent": "search"\n  },\n  "success": false,\n  "error": "알 수 없는 오류가 발생했습니다.",\n  "code": "11"\n}'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "search_statistics", "arguments": {"query": "서울"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -32,7 +32,7 @@
 - 예시 입력: `{"orgId": "test", "tableId": "test", "objL1": "test", "periodType": "Y"}`
 - 응답: 'marker=\'"success": false\': {\n  "providerTotalCount": null,\n  "providerSnapshot": "unproven",\n  "snapshotScope": "active_partition",\n  "completionScope": "requested_period_traversal",\n  "success": false,\n  "data": [],\n  "validationLevel": "unverified",\n  "metadata": {\n    "orgId": "test",\n    "tableId": "test",\n    "periodType'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "get_statistics_data", "arguments": {"orgId": "test", "tableId": "test", "objL1": "test", "periodType": "Y"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -41,7 +41,7 @@
 - 예시 입력: `{"orgId": "test", "tableId": "test", "compareType": "period", "periodType": "Y"}`
 - 응답: 'marker=\'"success": false\': {\n  "success": false,\n  "compareType": "period",\n  "validationLevel": "unverified",\n  "errorCode": "11",\n  "provenance": {\n    "provider": "kosis",\n    "orgId": "test",\n    "tableId": "test",\n    "sourceUrl": "https://kosis.kr/openapi/Param/statisticsParameterData.do?format=json&jsonVD=Y&method=getL'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "compare_statistics", "arguments": {"orgId": "test", "tableId": "test", "compareType": "period", "periodType": "Y"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -50,7 +50,7 @@
 - 예시 입력: `{"orgId": "test", "tableId": "test", "objL1": "test", "periodType": "Y"}`
 - 응답: 'marker=\'"success": false\': {\n  "success": false,\n  "validationLevel": "unverified",\n  "errorCode": "11",\n  "provenance": {\n    "provider": "kosis",\n    "orgId": "test",\n    "tableId": "test",\n    "sourceUrl": "https://kosis.kr/openapi/Param/statisticsParameterData.do?format=json&jsonVD=Y&method=getList&newEstPrdCnt=10&objL1=t'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "analyze_time_series", "arguments": {"orgId": "test", "tableId": "test", "objL1": "test", "periodType": "Y"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -59,7 +59,7 @@
 - 예시 입력: `{"orgId": "test", "tableId": "test"}`
 - 응답: 'marker=\'"success": false\': {\n  "success": false,\n  "orgId": "test",\n  "tableId": "test",\n  "infoType": "ITM",\n  "errorCode": "11",\n  "errorMessage": "알 수 없는 오류가 발생했습니다.",\n  "usageHint": "알 수 없는 오류가 발생했습니다."\n}'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "get_table_info", "arguments": {"orgId": "test", "tableId": "test"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -68,7 +68,7 @@
 - 예시 입력: `{"query": "서울"}`
 - 응답: 'marker=\'"success": false\': {\n  "success": false,\n  "answer": "\\"서울\\"에 대한 빠른 조회가 지원되지 않습니다.",\n  "note": "📊 지원 키워드 (카테고리별 대표 예시):\\n• 인구/출산: 인구, 출산율, 출생아수, 사망률, 기대수명\\n• 고령화: 고령인구, 노인인구, 노령화지수, 65세이상인구\\n• 고용/노동: 실업률, 고용률, 취업자수, 임금\\n• 경제: GDP, GRDP, 경제성장률, 물가\\n• 무역: 수출, 수입, 무역수지\\n• 혼인/이혼: 혼인율, 이혼율, 초혼연령, 여성초혼연령\\n• 부동산: 주택가격, 아파트가격'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "quick_stats", "arguments": {"query": "서울"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -77,7 +77,7 @@
 - 예시 입력: `{"keyword": "서울"}`
 - 응답: 'marker=\'"success": false\': {\n  "success": false,\n  "keyword": "서울",\n  "region": "전국",\n  "trend": "stable",\n  "trendDescription": "",\n  "summary": "\\"서울\\"에 대한 추세 분석이 지원되지 않습니다.",\n  "dataPoints": [],\n  "insights": [],\n  "note": "지원 키워드: 인구, 총인구, 출산율, 합계출산율, 실업률, 고용률, GDP, 국내총생산, 물가, 소비자물가, 소비자물가지수, 혼인율, 기대수명, 기대여명, 평균수명, 수출액, 수'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "quick_trend", "arguments": {"keyword": "서울"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ## SDK 기본 동작(확인)
 
@@ -88,5 +88,5 @@
 - 예시 입력: `{}`
 - 응답: 'tool_error: MCP error -32602: Tool kmcpqa_no_such_tool not found'
 - 재현: `uv run python -m kmcpqa.repro korea-stats-mcp tools/call '{"name": "kmcpqa_no_such_tool", "arguments": {}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 소문자 should](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 

@@ -15,8 +15,15 @@ import re
 from pathlib import Path
 
 from kmcpqa import attribution
+from kmcpqa.specschema import SPEC_SOURCE
 
-# 스펙 문장은 원문 그대로 옮긴다. 이 절은 서술적 설명이며 MUST/SHOULD 같은 규범 키워드가 없다.
+# 스펙 문장은 원문 그대로 옮긴다. 스키마 문장은 spec/schema-2025-11-25.json 의 CallToolResult.isError 설명에 있다.
+SCHEMA_URL = f"https://github.com/{SPEC_SOURCE.replace('@', '/blob/').replace(':', '/')}"
+SCHEMA_TOOL_ERROR_QUOTE = ("Any errors that originate from the tool SHOULD be reported inside the result object, with "
+                           "`isError` set to true, _not_ as an MCP protocol-level error response.")
+SCHEMA_UNKNOWN_TOOL_QUOTE = (
+    "However, any errors in _finding_ the tool, an error indicating that the server does not support tool calls, or "
+    "any other exceptional conditions, should be reported as an MCP error response.")
 SPEC_TOOLS_ERRORS_URL = "https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling"
 SPEC_TOOLS_ERRORS_QUOTE = (
     "Tools use two error reporting mechanisms:\n"
@@ -32,9 +39,13 @@ SPEC_TOOLS_ERRORS_QUOTE = (
 JSONRPC_URL = "https://www.jsonrpc.org/specification#error_object"
 JSONRPC_QUOTE = "-32601 | Method not found | The method does not exist / is not available."
 
+# 근거 키: ((내용과 권고 수준, URL), ...)
 BASIS = {
-    "tools_errors": (SPEC_TOOLS_ERRORS_URL, "서술적 설명(규범 키워드 없음)"),
-    "jsonrpc": (JSONRPC_URL, "JSON-RPC 2.0 오류 코드 표"),
+    "tool_error": (("스키마 CallToolResult.isError 설명의 SHOULD(권고)", SCHEMA_URL),
+                   ("Tools › Error Handling 의 분류", SPEC_TOOLS_ERRORS_URL)),
+    "unknown_tool": (("스키마 CallToolResult.isError 설명의 소문자 should", SCHEMA_URL),
+                     ("Tools › Error Handling 의 분류", SPEC_TOOLS_ERRORS_URL)),
+    "jsonrpc": (("JSON-RPC 2.0 오류 코드 표", JSONRPC_URL),),
 }
 
 # code: (분류, 설명, 근거 키 또는 None)
@@ -45,7 +56,7 @@ TAXONOMY: dict[str, tuple[str, str, str | None]] = {
     "P1": ("프로토콜", "stdout 에 JSON-RPC 가 아닌 줄을 씀", None),
     "P2": ("프로토콜", "응답이 MCP 2025-11-25 JSON 스키마를 어김", None),
     "P3": ("프로토콜", "알 수 없는 메서드에 -32601 이 아닌 응답(또는 무응답)", "jsonrpc"),
-    "P4": ("프로토콜", "알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답", "tools_errors"),
+    "P4": ("프로토콜", "알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답", "unknown_tool"),
     "P5": ("프로토콜", "tools/call 이 제한 시간 안에 응답하지 않음", None),
     "P6": ("프로토콜", "요청 하나를 받은 뒤 서버가 종료되거나 ping 에 응답하지 않음", None),
     "S1": ("스키마", "inputSchema/outputSchema 가 메타스키마 검증을 통과하지 못함", None),
@@ -56,9 +67,9 @@ TAXONOMY: dict[str, tuple[str, str, str | None]] = {
     "R2": ("스키마-런타임 불일치", "선언과 다른 타입의 인자로 호출해도 오류 없이 결과를 돌려줌", None),
     "R3": ("스키마-런타임 불일치", "스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함", None),
     "E1": ("오류 처리", "실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출)",
-           "tools_errors"),
-    "E2": ("오류 처리", "기관 API 실패를 JSON-RPC 내부 오류(-32603)로 응답", "tools_errors"),
-    "E3": ("오류 처리", "입력 검증·파싱 오류를 isError 없는 결과로 응답", "tools_errors"),
+           "tool_error"),
+    "E2": ("오류 처리", "기관 API 실패를 JSON-RPC 내부 오류(-32603)로 응답", "tool_error"),
+    "E3": ("오류 처리", "입력 검증·파싱 오류를 isError 없는 결과로 응답", "tool_error"),
     "H1": ("오류 처리", "응답 본문에 Python traceback 과 서버 파일 경로가 담김", None),
 }
 

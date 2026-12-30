@@ -15,7 +15,7 @@
 - 예시 입력: `{"region_code": "11110", "year_month": "2024"}`
 - 응답: 'marker=\'403\': {\n  "error": "network_error",\n  "message": "HTTP error: 403"\n}'
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_apartment_rent", "arguments": {"region_code": "11110", "year_month": "2024"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
 
@@ -24,7 +24,7 @@
 - 예시 입력: `{"stat_kind": "test"}`
 - 응답: 'marker=\'error\': {\n  "error": "validation_error",\n  "message": "Invalid stat_kind. Expected one of: reqst_area, reqst_age, przwner_area, przwner_age, cmpetrt_area, aps_przwner"\n}'
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_apt_subscription_results", "arguments": {"stat_kind": "test"}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
 ## SDK 기본 동작(확인)
 
@@ -35,7 +35,7 @@
 - 예시 입력: `{}`
 - 응답: 'method=kmcpqa/unknown_method → error code=-32602 Invalid request parameters'
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp kmcpqa/unknown_method '{}'`
-- 근거: [https://www.jsonrpc.org/specification#error_object](https://www.jsonrpc.org/specification#error_object) (JSON-RPC 2.0 오류 코드 표)
+- 근거: [JSON-RPC 2.0 오류 코드 표](https://www.jsonrpc.org/specification#error_object)
 
 ### P4 · 알 수 없는 툴 호출에 JSON-RPC 오류가 아닌 isError 결과로 응답 · 발생 1건
 
@@ -44,5 +44,5 @@
 - 예시 입력: `{}`
 - 응답: 'tool_error: Unknown tool: kmcpqa_no_such_tool'
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "kmcpqa_no_such_tool", "arguments": {}}'`
-- 근거: [https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) (서술적 설명(규범 키워드 없음))
+- 근거: [스키마 CallToolResult.isError 설명의 소문자 should](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 

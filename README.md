@@ -146,7 +146,7 @@ SDK 기본 동작으로 확인된 관찰(서버에 대한 관찰이 아님, `rep
 | P3 | 알 수 없는 메서드에 -32602 응답 | 3 | Python `mcp/shared/session.py` ("Invalid request parameters") |
 | P3·P6 | 알 수 없는 메서드를 받은 뒤 응답 없음 | 1 | mcp 1.6.0 `mcp/shared/session.py:307` `_receive_loop` 의 처리되지 않은 ValidationError |
 
-근거로 든 스펙 문장은 `reports/RESULTS.md` 에 원문 그대로 옮겼습니다. MCP 2025-11-25 Tools › Error Handling 절(https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)은 "Unknown tools"·"Server errors" 를 Protocol Errors 의 예로, "API failures"·"Input validation errors"·"Business logic errors" 를 `isError: true` Tool Execution Errors 의 예로 듭니다. 이 절에는 MUST/SHOULD 같은 규범 키워드가 없습니다. P4·E1·E2·E3 은 이 서술과 다른 동작을 기록한 것이며 스펙 위반 판정이 아닙니다.
+근거로 든 스펙 문장은 `reports/RESULTS.md` 에 원문 그대로 옮겼습니다. 저장소에 둔 MCP 2025-11-25 공식 스키마의 `CallToolResult.isError` 설명(`src/kmcpqa/spec/schema-2025-11-25.json:200`)은 툴에서 난 오류를 프로토콜 오류가 아니라 `isError` 를 true 로 한 결과 안에 알리도록 권고하고(SHOULD), 툴을 찾지 못한 오류는 MCP 오류 응답으로 알려야 한다고 소문자 should 로 적습니다. Tools › Error Handling 절(https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)은 "Unknown tools"·"Server errors" 를 Protocol Errors 의 예로, "API failures"·"Input validation errors"·"Business logic errors" 를 `isError: true` Tool Execution Errors 의 예로 듭니다. E1·E2·E3 은 스키마의 SHOULD(권고)와, P4 는 소문자 should 로 적힌 문장과 다른 동작입니다. 이 문장들은 MUST(필수)가 아니어서 스펙 위반으로 세지 않고 관찰로 적었습니다.
 
 기존 도구 결과는 `reports/RESULTS.md` 의 공식 conformance·mcp-audit 열에 도구의 판정을 그대로 옮겼습니다. 키가 없으면 mcp-audit 의 `RUNTIME001`·`HYGIENE001` 은 기준 호출이 실패하는 툴에서 skip 됩니다(서버별 skip 수는 같은 열). 이 프로젝트의 입력 프로브(필수 인자 누락·타입 오류)는 기준 호출 성공을 전제하지 않아 이 조건에서도 결과가 나옵니다.
 

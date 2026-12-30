@@ -21,6 +21,9 @@ from kmcpqa.defects import (
     BASIS,
     JSONRPC_QUOTE,
     JSONRPC_URL,
+    SCHEMA_TOOL_ERROR_QUOTE,
+    SCHEMA_UNKNOWN_TOOL_QUOTE,
+    SCHEMA_URL,
     SPEC_TOOLS_ERRORS_QUOTE,
     SPEC_TOOLS_ERRORS_URL,
     TAXONOMY,
@@ -32,6 +35,17 @@ from kmcpqa.manifest import ServerSpec, load
 from kmcpqa.sandbox import is_inside
 from kmcpqa.specschema import SPEC_SOURCE
 
+# 이슈 초안에 붙이는 규격 설명. 근거 키별로 하나
+SPEC_NOTE = {
+    "tool_error": f"MCP 2025-11-25 스키마({SCHEMA_URL})의 `CallToolResult.isError` 설명은 툴에서 난 오류를 "
+                  "`isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling "
+                  f"({SPEC_TOOLS_ERRORS_URL}) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. "
+                  "필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.",
+    "unknown_tool": f"MCP 2025-11-25 스키마({SCHEMA_URL})의 `CallToolResult.isError` 설명은 툴을 찾지 못한 오류를 "
+                    "MCP 오류 응답으로 알려야 한다고 적습니다(소문자 should). Tools › Error Handling "
+                    f"({SPEC_TOOLS_ERRORS_URL}) 도 알 수 없는 툴을 Protocol Errors 의 예로 듭니다. 필수(MUST)로 적힌 "
+                    "요구는 아니라서 의도된 동작일 수 있습니다.",
+}
 ORIGIN_LABEL = {"server": "서버 코드", "sdk": "SDK 기본 동작(확인)", "unknown": "출처 미확인"}
 
 
@@ -130,10 +144,7 @@ def tool_count(rec: dict) -> int:
 
 def basis_line(code: str) -> str:
     key = TAXONOMY[code][2]
-    if not key:
-        return ""
-    url, kind = BASIS[key]
-    return f"근거: [{url}]({url}) ({kind})"
+    return "근거: " + ", ".join(f"[{what}]({url})" for what, url in BASIS[key]) if key else ""
 
 
 def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path, out: Path) -> dict:
@@ -221,12 +232,17 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
 
     lines += ["", "## 관찰 유형", "", "| 코드 | 분류 | 내용 | 근거 |", "|---|---|---|---|"]
     for c, (cat, desc, key) in TAXONOMY.items():
-        lines.append(f"| {c} | {cat} | {desc} | {BASIS[key][1] + ': ' + BASIS[key][0] if key else '-'} |")
-    lines += ["", "## 근거 문장 (원문 그대로)", "",
+        basis = "<br>".join(f"{what}: {url}" for what, url in BASIS[key]) if key else "-"
+        lines.append(f"| {c} | {cat} | {desc} | {basis} |")
+    lines += ["", "근거가 `-` 인 항목은 이 보고서에 규격 문장을 옮겨 적지 않은 것이다. "
+              "규격에 관련 요구가 없다는 뜻이 아니다.", "", "## 근거 문장 (원문 그대로)", "",
+              f"MCP 2025-11-25 스키마, `CallToolResult.isError` 설명: {SCHEMA_URL}", "",
+              f"> {SCHEMA_TOOL_ERROR_QUOTE}", "", f"> {SCHEMA_UNKNOWN_TOOL_QUOTE}", "",
               f"MCP 2025-11-25, Tools › Error Handling: {SPEC_TOOLS_ERRORS_URL}", "",
               *[f"> {ln}" for ln in SPEC_TOOLS_ERRORS_QUOTE.splitlines()], "",
-              "이 절에는 MUST/SHOULD 같은 규범 키워드가 없다. P4·E1·E2·E3 은 이 서술과 다른 동작을 기록한 것이며 "
-              "스펙 위반 판정이 아니다.", "",
+              "E1·E2·E3 은 스키마의 SHOULD(권고)와 다른 동작이고, P4 는 소문자 should 로 적힌 문장과 다른 동작이다. "
+              "Tools › Error Handling 에서 옮긴 분류에는 규범 키워드가 없다. 위 문장들은 MUST(필수)가 아니어서 "
+              "스펙 위반으로 세지 않고 관찰로 적었다.", "",
               f"JSON-RPC 2.0, Error object: {JSONRPC_URL}", "", f"> {JSONRPC_QUOTE}", ""]
     lines += ["## 시험하지 않은 서버", "", "| 저장소 | 커밋 | 이유 |", "|---|---|---|"]
     lines += [f"| {s.repo} | `{s.sha[:10]}` | {s.reason} |" for s in skipped]
@@ -293,9 +309,8 @@ def render(meta: dict, recs: dict[str, dict], manifest_path: Path, workdir: Path
                       f"- 예시: 툴 `{ex['tool'] or '-'}`, 입력 `{args}`",
                       f"- 응답: `{ex['evidence'][:240]}`" + (" (이하 생략)" if len(ex["evidence"]) > 240 else ""),
                       f"- 소스 위치: {where_text(g)}"]
-            if TAXONOMY[g["code"]][2] == "tools_errors":
-                draft.append(f"- 참고: MCP 2025-11-25 Tools › Error Handling ({SPEC_TOOLS_ERRORS_URL}) 의 서술과 "
-                             "다른 동작입니다. 이 절은 규범 키워드가 없는 서술이라 의도된 동작일 수 있습니다.")
+            if note := SPEC_NOTE.get(TAXONOMY[g["code"]][2]):
+                draft.append(f"- 참고: {note}")
             draft.append("")
         draft += ["## 재현", "",
                   "1. 위 커밋을 받아 설치 명령을 실행합니다.",
