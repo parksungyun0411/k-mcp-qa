@@ -2,9 +2,10 @@
 
 - 서버마다 작업 디렉터리 하나: src(체크아웃), home(임시 HOME), tmp, logs
 - 환경 변수는 비우고 PATH·HOME·TMPDIR·로캘·패키지 캐시 위치만 넣는다. 이 머신의 토큰·키는 넘기지 않는다.
-- macOS 에서는 sandbox-exec 로 감싼다: 작업 디렉터리와 시스템 임시 폴더(/private/var/folders) 밖 쓰기 금지,
+- macOS 에서는 sandbox-exec 로 감싼다: 그 서버의 작업 디렉터리와 시스템 임시 폴더(/private/var/folders) 밖 쓰기 금지,
   실제 HOME 내용 읽기 금지(uv 가 설치한 Python 인터프리터와 node 설치 경로만 예외, 파일 메타데이터 조회는 허용).
-  네트워크는 막지 않는다(패키지 설치와 기관 API 호출에 필요).
+  시험 코드가 샌드박스 밖에서 다시 여는 src/.git 과 logs 는 자기 것이라도 쓰지 못한다.
+  다른 서버의 폴더와 _tools/ 를 읽는 것, 네트워크(패키지 설치와 기관 API 호출에 필요)는 막지 않는다.
 """
 
 from __future__ import annotations
@@ -61,6 +62,7 @@ def sandbox_profile(workspace: Path, real_home: Path, python_dir: Path,
   (subpath "/private/var/folders")
   (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper")
   (regex #"^/dev/fd/"))
+(deny file-write* (literal "{ws}") (literal "{ws}/src") (subpath "{ws}/src/.git") (subpath "{ws}/logs"))
 """
 
 
@@ -119,11 +121,11 @@ class Workspace:
     def wrap(self, spec: ServerSpec, argv: list[str]) -> list[str]:
         if not self.use_sandbox:
             return argv
-        profile = self.dir(spec) / "sandbox.sb"
         node = node_prefix()
-        profile.write_text(sandbox_profile(self.root, Path.home(), uv_python_dir(),
-                                           (node,) if node else ()), encoding="utf-8")
-        return ["sandbox-exec", "-f", str(profile), *argv]
+        profile = sandbox_profile(self.dir(spec), Path.home(), uv_python_dir(),
+                                  (self.root, node) if node else (self.root,))
+        # 파일로 두면 서버가 고쳐 다음 실행의 제한을 풀 수 있어 인자로 넘긴다.
+        return ["sandbox-exec", "-p", profile, *argv]
 
     async def fetch(self, spec: ServerSpec) -> str:
         """저장소를 받아 지정 커밋으로 맞춘다. git 은 샌드박스 밖에서 돈다(남의 코드를 실행하지 않음)."""

@@ -1,7 +1,12 @@
 """매니페스트, 샌드박스 프로파일, 입력 합성, 스키마 검사, 보고서 생성."""
 
 import json
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
+
+import pytest
 
 from kmcpqa.manifest import ServerSpec, load
 from kmcpqa.report import render
@@ -37,11 +42,67 @@ def test_sandbox_profile_denies_home_and_outside_writes(tmp_path):
     prof = sandbox_profile(tmp_path, Path("/Users/someone"), Path("/Users/someone/.local/share/uv/python"))
     assert '(deny file-read* (subpath "/Users/someone"))' in prof
     assert "(deny file-write*)" in prof
-    assert str(tmp_path.resolve()) in prof
+    ws = tmp_path.resolve()
+    assert f'(allow file-write*\n  (subpath "{ws}")' in prof
+    # SBPL 은 마지막에 맞는 규칙을 따르므로 거부가 허용보다 뒤에 있어야 한다
+    assert prof.index(f'(subpath "{ws}/src/.git")') > prof.index("(allow file-write*")
     node = Path("/Users/someone/.nvm/versions/node/v20.20.2")
     prof2 = sandbox_profile(tmp_path, Path("/Users/someone"), Path("/Users/someone/.local/share/uv/python"),
                             (node,))
     assert f'(subpath "{node}")' in prof2
+
+
+@pytest.fixture
+def two_servers():
+    """서버 a·b 와 _tools/ 가 있는 작업 루트. 시스템 임시 폴더는 쓰기가 허용되므로 그 밖(/private/tmp)에 만든다."""
+    with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+        ws = Workspace(Path(root), use_sandbox=True)
+        a, b = (ServerSpec(i, "o/r", "0" * 40, "MIT", "node", "-", [["true"]], ["node"], []) for i in "ab")
+        for d in (ws.src(a) / ".git/hooks", ws.src(b) / ".git", ws.root / "_tools", ws.logs(a), ws.dir(a) / "home"):
+            d.mkdir(parents=True, exist_ok=True)
+        for f in (ws.src(a) / ".git/config", ws.src(b) / ".git/config", ws.root / "_tools/conformance",
+                  ws.logs(a) / "install.log"):
+            f.write_text("orig")
+        yield ws, a
+
+
+def _sandboxed_sh(argv: list[str], script: str, cwd: Path) -> bool:
+    return subprocess.run([*argv, "/bin/sh", "-c", script], cwd=cwd, capture_output=True).returncode == 0
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec 는 macOS 에만 있다")
+def test_sandbox_allows_writes_only_in_own_server_dir(two_servers):
+    ws, a = two_servers
+    argv = ws.wrap(a, [])
+    before = {p: p.read_text() for p in ws.root.rglob("*") if p.is_file()}
+    denied = ["echo x > b/new", "echo x >> b/src/.git/config", "echo x >> _tools/conformance", "echo x > _tools/new",
+              "echo x > new", "ln b/src/.git/config a/link && echo x >> a/link",
+              # 자기 폴더 안이라도 시험 코드가 샌드박스 밖에서 다시 여는 것
+              "echo x >> a/src/.git/config", "echo x > a/src/.git/hooks/post-checkout", "mv a/src a/src2", "mv a c",
+              "rm a/logs/install.log"]
+    assert [s for s in denied if _sandboxed_sh(argv, s, ws.root)] == []
+    assert {p: p.read_text() for p in ws.root.rglob("*") if p.is_file()} == before
+    allowed = ["mkdir a/src/build && echo x > a/src/build/out.js", "echo x > a/home/f", "echo x > a/mcp-audit.json",
+               "cat _tools/conformance"]
+    assert [s for s in allowed if not _sandboxed_sh(argv, s, ws.root)] == []
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec 는 macOS 에만 있다")
+def test_server_cannot_widen_its_own_sandbox_profile(two_servers):
+    """runner 는 wrap 결과 하나로 서버를 여러 번 띄운다. 앞 실행이 다음 실행의 프로파일을 바꿀 수 없어야 한다."""
+    ws, a = two_servers
+    argv = ws.wrap(a, [])
+    _sandboxed_sh(argv, "for f in a/*.sb; do echo '(version 1)(allow default)' > $f; done", ws.root)
+    assert not _sandboxed_sh(argv, "echo x > b/new", ws.root)
+
+
+def test_wrap_limits_writes_to_the_server_dir(tmp_path):
+    spec = ServerSpec("a", "o/r", "0" * 40, "MIT", "node", "-", [["true"]], ["node"], [])
+    argv = Workspace(tmp_path, use_sandbox=True).wrap(spec, ["node", "x.js"])
+    assert argv[:2] == ["sandbox-exec", "-p"] and argv[3:] == ["node", "x.js"]
+    writable = argv[2].split("(allow file-write*")[1]
+    assert f'(subpath "{tmp_path.resolve()}/a")' in writable
+    assert f'(subpath "{tmp_path.resolve()}")' not in writable
 
 
 def test_node_prefix_never_opens_home(tmp_path, monkeypatch):

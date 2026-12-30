@@ -82,7 +82,21 @@ def test_compare_does_not_count_empty_direct_value_as_found(empty):
     out = compare(Case("t", {}, "nts_status", {}, ["b_no", "b_stt"]), {"b_no": "0000000011", "b_stt": empty}, result)
     assert out["fields"]["b_no"]["found_in_mcp"] is True
     assert out["fields"]["b_stt"] == {"direct": empty, "found_in_mcp": False}
+    assert out["agree"] is None  # 일치도 불일치도 아니다
+
+
+def test_compare_reports_mismatch_even_if_another_direct_value_is_empty():
+    result = {"content": [{"type": "text", "text": "9999999999"}]}
+    out = compare(Case("t", {}, "nts_status", {}, ["b_no", "b_stt"]), {"b_no": "0000000011", "b_stt": ""}, result)
     assert out["agree"] is False
+
+
+async def test_empty_direct_result_is_not_counted_as_disagreement(upstream, monkeypatch):
+    async def empty(*_):
+        return {}
+    monkeypatch.setattr("kmcpqa.agreement.direct_record", empty)
+    out = await _run("good", upstream)
+    assert out["status"] == "direct_empty" and out["agree"] is None
 
 
 def test_scrub_removes_key_values_from_error_text():

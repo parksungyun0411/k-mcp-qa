@@ -80,8 +80,10 @@ def compare(case: Case, record: dict, result: dict | None) -> dict:
         v = record.get(f)
         needle = "" if v is None else norm(v)  # 빈 문자열은 어디에나 들어 있으므로 일치로 세지 않는다
         fields[f] = {"direct": v, "found_in_mcp": needle != "" and needle in blob}
-    agree = all(x["found_in_mcp"] for x in fields.values())
-    return {"agree": agree, "fields": fields}
+    missing = [x["direct"] for x in fields.values() if not x["found_in_mcp"]]
+    # 못 찾은 값이 모두 빈 값이면 비교할 값이 없는 것이라 불일치로 세지 않는다
+    undecided = missing and all(v is None or norm(v) == "" for v in missing)
+    return {"agree": None if undecided else not missing, "fields": fields}
 
 
 async def run_case(session: WireSession, case: Case, http: httpx.AsyncClient, keys: dict,
@@ -98,7 +100,9 @@ async def run_case(session: WireSession, case: Case, http: httpx.AsyncClient, ke
                       "text": scrub(text_of(reply.result), keys)[:300] if reply.result else None,
                       "error": scrub(error.splitlines()[0], keys)[:300] if error else None}
     shown = text_of(reply.result) or json.dumps((reply.result or {}).get("structuredContent"), ensure_ascii=False)
-    return out | {"status": "compared", "text": scrub(shown, keys)[:2000]} | compare(case, record, reply.result)
+    compared = compare(case, record, reply.result)
+    status = "direct_empty" if compared["agree"] is None else "compared"
+    return out | {"status": status, "text": scrub(shown, keys)[:2000]} | compared
 
 
 def server_env(spec: ServerSpec, ws: Workspace, keys: dict, key_map: dict) -> dict:
