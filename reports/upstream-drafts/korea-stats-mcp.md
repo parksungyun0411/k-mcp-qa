@@ -21,6 +21,30 @@
 Required at kind`
 - 소스 위치: `src/tools/indicators.ts:121`, `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js:222` · tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
 
+### inputSchema 의 properties 가 비어 있는데 런타임은 특정 인자를 요구함 (발생 1건)
+
+- 예시: 툴 `search_businesses`, 입력 `{}`
+- 응답: `properties=[] → MCP error -32602: Input validation error: Invalid arguments for tool search_businesses: 지역 또는 업종 조회 조건이 필요합니다. at regionType`
+- 소스 위치: 소스 위치 미확인 · tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
+
+### inputSchema 의 properties 가 비어 있는데 런타임은 특정 인자를 요구함 (발생 1건)
+
+- 예시: 툴 `get_microdata_info`, 입력 `{}`
+- 응답: `properties=[] → MCP error -32602: Input validation error: Invalid arguments for tool get_microdata_info: survey_detail에는 survId와 itmDiv가 필요합니다. at survId`
+- 소스 위치: 소스 위치 미확인 · tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 SDK 가 수행함. 스키마를 JSON Schema 로 바꾸는 과정에서 생겼을 수 있음(확인하지 않음)
+
+### 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 (발생 1건)
+
+- 예시: 툴 `get_statistics_list`, 입력 `{"viewCode": "test"}`
+- 응답: `MCP error -32602: Input validation error: Invalid arguments for tool get_statistics_list: Invalid enum value. Expected 'MT_ZTITLE' | 'MT_OTITLE' | 'MT_GTITLE01' | 'MT_GTITLE02' | 'MT_RTITLE' | 'MT_BUKHAN' | 'MT_TM1_TITLE' | 'MT_TM2_TITLE', ` (이하 생략)
+- 소스 위치: 소스 위치 미확인
+
+### 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 (발생 1건)
+
+- 예시: 툴 `search_indicators`, 입력 `{"filters": {}}`
+- 응답: `MCP error -32602: Input validation error: Invalid arguments for tool search_indicators: filters must contain at least one filter at filters`
+- 소스 위치: 소스 위치 미확인
+
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
 
 - 예시: 툴 `search_statistics`, 입력 `{"query": "서울"}`

@@ -77,8 +77,8 @@ WITHOUT_KEY = "키 변수 없이 시작: "  # 키 변수를 넣지 않고 띄운
 
 _ARG_COMPLAINT = re.compile(
     r"(필수|입력해|입력하|required|missing|must (be|provide|specify)|is not valid|형식|올바르지|"
-    r"하나를|one of)", re.IGNORECASE)
-_INPUT_ERROR = re.compile(r"(파싱 오류|parse error|JSONDecodeError|Expecting value|validation error|Field required)",
+    r"하나를|one of|[a-z_]\w*[이가] 필요합니다|validation error)", re.IGNORECASE)
+_INPUT_ERROR = re.compile(r"(파싱 오류|parse error|JSONDecodeError|Expecting value|validation[ _]error|Field required)",
                           re.IGNORECASE)
 _SERVER_ORIGIN = {"I1", "P1", "P2", "P5", "S1", "S2", "S3", "S4", "R1", "R2", "R3", "E1", "E3", "H1"}
 

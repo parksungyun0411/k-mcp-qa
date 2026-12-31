@@ -21,6 +21,15 @@
 - 소스 위치: `dart/mcp_factory.py:81`
 - 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴을 찾지 못한 오류를 MCP 오류 응답으로 알려야 한다고 적습니다(소문자 should). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 알 수 없는 툴을 Protocol Errors 의 예로 듭니다. 필수(MUST)로 적힌 요구는 아니라서 의도된 동작일 수 있습니다.
 
+### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 2건)
+
+- 예시: 툴 `get_corpcode`, 입력 `{"corp_name": "서울"}`
+- 응답: `marker='there is no corp_list file': [Execution result]
+---
+result_1 : there is no corp_list file.`
+- 소스 위치: 소스 위치 미확인
+- 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
+
 ### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 8건)
 
 - 예시: 툴 `xmlparser_step1_structure`, 입력 `{"path_xml": "test", "max_depth": 1}`

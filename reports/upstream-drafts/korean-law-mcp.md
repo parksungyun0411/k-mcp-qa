@@ -39,6 +39,18 @@
   1. 파라미터 형식과 필수 값을 확인하세요.`
 - 소스 위치: `src/tools/ordinance-radar.ts:30`
 
+### 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 (발생 1건)
+
+- 예시: 툴 `legal_research`, 입력 `{}`
+- 응답: `task=full_research에는 query가 필요합니다.`
+- 소스 위치: 소스 위치 미확인
+
+### 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 (발생 1건)
+
+- 예시: 툴 `legal_analysis`, 입력 `{"mode": "verify_citations"}`
+- 응답: `mode=verify_citations에는 text가 필요합니다.`
+- 소스 위치: 소스 위치 미확인
+
 ## 재현
 
 1. 위 커밋을 받아 설치 명령을 실행합니다.

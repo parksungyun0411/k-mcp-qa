@@ -35,6 +35,15 @@
 - 재현: `uv run python -m kmcpqa.repro dart-mcp-server tools/call '{"name": "xmlparser_step1_structure", "arguments": {"path_xml": "test", "max_depth": 1}}'`
 - 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
+### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 2건
+
+- 툴: get_corp_candidates, get_corpcode
+- 소스 위치: 소스 위치 미확인
+- 예시 입력: `{"corp_name": "서울"}`
+- 응답: "marker='there is no corp_list file': [Execution result]\n---\nresult_1 : there is no corp_list file."
+- 재현: `uv run python -m kmcpqa.repro dart-mcp-server tools/call '{"name": "get_corpcode", "arguments": {"corp_name": "서울"}}'`
+- 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
+
 ### E3 · 입력 검증·파싱 오류를 isError 없는 결과로 응답 · 발생 78건
 
 - 툴: get_asset_acquisition_disposal, get_audit_service_contract, get_auditor_opinion, get_board_approved_compensation, get_board_compensation_by_type, get_board_total_compensation, get_bond_with_warrants_issuance, get_business_suspension 외

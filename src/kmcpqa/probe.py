@@ -29,7 +29,7 @@ _AUTH_RE = re.compile("|".join(AUTH_MARKERS), re.IGNORECASE)
 # "오류" 가 든 지명(오류동, 오류1동, 오류왕길동, 오류리)은 뺀다. "오류동작" 은 오류로 본다.
 _ERRORISH_RE = re.compile(
     r"Traceback \(most recent call last\)|\berror\b|오류(?!\d*동(?!작)|왕길동|리\b)|에러|실패|invalid|validation error|"
-    r"Field required|HTTP error|exception|\"success\"\s*:\s*false", re.IGNORECASE)
+    r"Field required|HTTP error|exception|there is no \S+ file|\"success\"\s*:\s*false", re.IGNORECASE)
 
 
 @dataclass

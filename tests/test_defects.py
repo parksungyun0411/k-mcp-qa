@@ -76,10 +76,29 @@ DEAD = {"responsive_after": False}
     (record(call("valid", "ok", "HTTP error 500", error_marker="error")), ["E1"]),
     (record(call("valid", "ok", "JSON 파싱 오류", error_marker="오류")), ["E3"]),
     (record(call("valid", "ok", "JSON 파싱 오류: 인증키", error_marker="오류", auth_marker="인증키")), ["E1"]),
+    # E1 과 E3 의 경계. 커밋된 기록에 있는 응답이다
+    (record(call("valid", "ok", '{"error": "validation_error", "message": "Invalid stat_kind. Expected one of: a, b"}',
+                 error_marker="error")), ["E3"]),
+    (record(call("valid", "ok", "ERROR: 3 validation errors for Schema", error_marker="ERROR")), ["E3"]),
+    (record(call("valid", "ok", '{"error": "network_error"}', error_marker="error")), ["E1"]),
+    (record(call("valid", "ok", "FileNotFoundError: 'test'", error_marker="Traceback", traceback=True)), ["H1", "E1"]),
+    # E2 는 JSON-RPC 오류, E1 은 결과. 같은 문구라도 갈린다
+    (record(call("valid", "error", "등록되지 않은 인증키", error_code=-32603, auth_marker="인증키")), ["E2"]),
+    (record(call("wrong_type", "error", "등록되지 않은 인증키", error_code=-32603, auth_marker="인증키")), ["E2"]),
+    (record(call("valid", "tool_error", "등록되지 않은 인증키", error_marker="오류", auth_marker="인증키")), []),
     (record(call("valid", "tool_error", "q 는 필수입니다")), ["R3"]),
     (record(call("valid", "tool_error", "q 는 필수입니다") | {"properties": []}), ["S4"]),
     (record(call("valid", "tool_error", "인증키는 필수입니다", auth_marker="인증키")), []),
     (record(call("valid", "tool_error", "서버 점검 중")), []),
+    # 인자 조건 거부(R3·S4)와 다른 실패의 경계. 커밋된 기록에 있는 응답이다
+    (record(call("valid", "tool_error", "task=full_research에는 query가 필요합니다.")), ["R3"]),
+    (record(call("valid", "tool_error", "Input validation error: Invalid enum value. Expected 'A', received 'test'")),
+     ["R3"]),
+    (record(call("valid", "tool_error", "Input validation error: 지역 또는 업종 조회 조건이 필요합니다.")
+            | {"properties": []}), ["S4"]),
+    (record(call("valid", "tool_error", "도구를 찾을 수 없습니다: 20250131")), []),
+    (record(call("valid", "tool_error", "법제처 서버 오류 (500)", error_marker="오류")), []),
+    (record(call("valid", "tool_error", "로그인이 필요합니다.")), []),
     (record(call("valid", "error", "q 는 필수입니다")), []),
 ])
 def test_each_rule_fires_only_on_its_own_condition(rec, expected):

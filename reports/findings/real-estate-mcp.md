@@ -17,12 +17,12 @@
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_apartment_rent", "arguments": {"region_code": "11110", "year_month": "2024"}}'`
 - 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
-### E1 · 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) · 발생 1건
+### E3 · 입력 검증·파싱 오류를 isError 없는 결과로 응답 · 발생 1건
 
 - 툴: get_apt_subscription_results
 - 소스 위치: `src/real_estate/mcp_server/tools/subscription.py:156`
 - 예시 입력: `{"stat_kind": "test"}`
-- 응답: 'marker=\'error\': {\n  "error": "validation_error",\n  "message": "Invalid stat_kind. Expected one of: reqst_area, reqst_age, przwner_area, przwner_age, cmpetrt_area, aps_przwner"\n}'
+- 응답: 'valid(합성 입력): {\n  "error": "validation_error",\n  "message": "Invalid stat_kind. Expected one of: reqst_area, reqst_age, przwner_area, przwner_age, cmpetrt_area, aps_przwner"\n}'
 - 재현: `uv run python -m kmcpqa.repro real-estate-mcp tools/call '{"name": "get_apt_subscription_results", "arguments": {"stat_kind": "test"}}'`
 - 근거: [스키마 CallToolResult.isError 설명의 SHOULD(권고)](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json), [Tools › Error Handling 의 분류](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 

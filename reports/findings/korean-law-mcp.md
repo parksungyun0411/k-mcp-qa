@@ -33,3 +33,19 @@
 - 응답: '[INVALID_PARAMETER] : ordinSeq(또는 별칭 id)·ordinanceName·query 중 하나는 필수입니다\n도구: ordinance_radar\n제안:\n  1. 파라미터 형식과 필수 값을 확인하세요.'
 - 재현: `uv run python -m kmcpqa.repro korean-law-mcp tools/call '{"name": "ordinance_radar", "arguments": {}}'`
 
+### R3 · 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 · 발생 1건
+
+- 툴: legal_research
+- 소스 위치: 소스 위치 미확인
+- 예시 입력: `{}`
+- 응답: 'task=full_research에는 query가 필요합니다.'
+- 재현: `uv run python -m kmcpqa.repro korean-law-mcp tools/call '{"name": "legal_research", "arguments": {}}'`
+
+### R3 · 스키마를 만족하는 입력을 스키마에 없는 인자 조건으로 거부함 · 발생 1건
+
+- 툴: legal_analysis
+- 소스 위치: 소스 위치 미확인
+- 예시 입력: `{"mode": "verify_citations"}`
+- 응답: 'mode=verify_citations에는 text가 필요합니다.'
+- 재현: `uv run python -m kmcpqa.repro korean-law-mcp tools/call '{"name": "legal_analysis", "arguments": {"mode": "verify_citations"}}'`
+

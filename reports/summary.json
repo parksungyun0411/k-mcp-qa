@@ -11,8 +11,8 @@
  },
  "dart-mcp-server": {
   "tools": 89,
-  "server_phrase_types": 16,
-  "server_occurrences": 351,
+  "server_phrase_types": 17,
+  "server_occurrences": 353,
   "server_codes": [
    "E1",
    "E3",
@@ -64,10 +64,11 @@
  },
  "korea-stats-mcp": {
   "tools": 14,
-  "server_phrase_types": 8,
-  "server_occurrences": 8,
+  "server_phrase_types": 12,
+  "server_occurrences": 12,
   "server_codes": [
    "E1",
+   "R3",
    "S4"
   ],
   "sdk_codes": [
@@ -100,8 +101,8 @@
  },
  "korean-law-mcp": {
   "tools": 10,
-  "server_phrase_types": 3,
-  "server_occurrences": 3,
+  "server_phrase_types": 5,
+  "server_occurrences": 5,
   "server_codes": [
    "P4",
    "R3"
@@ -125,7 +126,8 @@
   "server_phrase_types": 2,
   "server_occurrences": 11,
   "server_codes": [
-   "E1"
+   "E1",
+   "E3"
   ],
   "sdk_codes": [
    "P3",

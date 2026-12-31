@@ -66,8 +66,11 @@ async def test_start_check_reports_exit(tmp_path):
     ("서울특별시 구로구 오류동", None), ("구로구 오류1동 주민센터", None), ("인천광역시 서구 오류왕길동", None),
     ("경주시 감포읍 오류리", None), ("알 수 없는 오류가 발생했습니다.", "오류"), ("오류 동안 재시도", "오류"),
     ("서버 오류동작", "오류"), ("구로구 오류동 조회 중 오류", "오류"),
+    # 오류라는 말 없이 실패를 알린 응답. 결과가 비었다는 말과 찾지 못했다는 말은 정상 응답일 수 있어 세지 않는다
+    ("result_1 : there is no corp_list file.", "there is no corp_list file"), ("there is no result", None),
+    ('{"total":0,"items":[]}', None), ('"test"에 해당하는 도구를 찾지 못했습니다.', None),
 ])
-def test_place_name_with_error_word_is_not_an_error_marker(text, marker):
+def test_error_marker_is_taken_only_from_failure_wording(text, marker):
     reply = Reply("result", {"result": {"content": [{"type": "text", "text": text}]}})
     assert classify_call(reply)["error_marker"] == marker
 

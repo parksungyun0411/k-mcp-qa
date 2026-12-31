@@ -24,10 +24,10 @@
 - 소스 위치: `src/real_estate/mcp_server/_helpers.py:66`, `src/real_estate/mcp_server/_helpers.py:69`, `src/real_estate/mcp_server/_helpers.py:73`
 - 참고: MCP 2025-11-25 스키마(https://github.com/modelcontextprotocol/modelcontextprotocol/blob/75db1e987cbbba6d170315dc99d0dfc440754aef/schema/2025-11-25/schema.json)의 `CallToolResult.isError` 설명은 툴에서 난 오류를 `isError` 를 true 로 한 결과 안에 알리도록 권고합니다(SHOULD). Tools › Error Handling (https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) 도 API 실패와 입력 검증 오류를 이 방식의 예로 듭니다. 필수(MUST)가 아니라 권고라서 의도된 동작일 수 있습니다.
 
-### 실행 실패(기관 API 오류·처리 불가)를 isError 없는 결과로 응답 (자리 표시자 키 호출) (발생 1건)
+### 입력 검증·파싱 오류를 isError 없는 결과로 응답 (발생 1건)
 
 - 예시: 툴 `get_apt_subscription_results`, 입력 `{"stat_kind": "test"}`
-- 응답: `marker='error': {
+- 응답: `valid(합성 입력): {
   "error": "validation_error",
   "message": "Invalid stat_kind. Expected one of: reqst_area, reqst_age, przwner_area, przwner_age, cmpetrt_area, aps_przwner"
 }`

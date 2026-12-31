@@ -1,7 +1,8 @@
 # 시험 대상 서버 목록. 출발점은 darjeeling/awesome-mcp-korea (2026-10-03 확인).
 # sha 는 시험한 커밋이다. install 은 작업 디렉터리(cwd = 저장소 루트 또는 subdir)에서 순서대로 실행한다.
 # npm 은 항상 --ignore-scripts 로 설치하고(라이프사이클 스크립트 미실행) 빌드는 tsc 를 직접 부른다.
-# placeholder_env 의 값은 실제 키가 아니다. 키가 없으면 시작하지 않는 서버를 띄우기 위한 자리 표시자다.
+# key_env 는 키 변수의 이름이다. 공통 시험은 여기에 실제 키가 아니라 자리 표시자를 넣는다(src/kmcpqa/sandbox.py).
+# 키가 없으면 시작하지 않는 서버를 띄우기 위해서다.
 
 [[server]]
 id = "korean-law-mcp"
