@@ -92,7 +92,6 @@ async def start_check(argv, cwd, env, cfg: ProbeConfig, dump_dir: Path) -> dict:
     finally:
         await s.close()
         s.dump(dump_dir)
-    out["returncode"] = s.returncode if out["returncode"] is None and not out["alive"] else out["returncode"]
     out["stderr_tail"] = s.stderr[-5:]
     return out | _stdout_record([s])
 
@@ -203,7 +202,7 @@ async def _full_probe(open_session, cfg: ProbeConfig, dump_dir: Path) -> dict:
     res["unknown_tool"] = classify_call(ut) | h
 
     per_tool = []
-    for tool in tools[: cfg.max_tools] if cfg.max_tools else tools:
+    for tool in tools[: cfg.max_tools]:
         name = tool.get("name")
         schema = tool.get("inputSchema") or {}
         required, properties = (schema.get("required"), schema.get("properties")) \

@@ -93,7 +93,7 @@ class Workspace:
         return self.dir(spec) / "src"
 
     def cwd(self, spec: ServerSpec) -> Path:
-        return self.src(spec) / spec.subdir if spec.subdir else self.src(spec)
+        return self.src(spec) / spec.subdir
 
     def logs(self, spec: ServerSpec) -> Path:
         p = self.dir(spec) / "logs"

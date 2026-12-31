@@ -72,8 +72,6 @@ def _search(files: Iterable[Path], pattern: re.Pattern, base: Path, limit: int =
 def template_pattern(text: str, dynamic: list[str]) -> re.Pattern | None:
     """응답 문구를 소스 템플릿 정규식으로 바꾼다. 동적 값 자리는 ${x} / {x} / 아무 값으로 둔다."""
     text = re.sub(r"^MCP error -?\d+: ", "", text.strip().splitlines()[0] if text.strip() else "")
-    if not text:
-        return None
     parts = [re.escape(text)]
     for value in sorted({v for v in dynamic if v}, key=len, reverse=True):
         ev = re.escape(value)
@@ -153,8 +151,6 @@ def from_stderr(lines: list[str], server_root: Path) -> dict:
     for line in lines:
         for path, ln in _PY_FRAME.findall(line) + _JS_FRAME.findall(line):
             frames.append((_norm(path), int(ln)))
-    if not frames:
-        return {"origin": "unknown", "where": [], "frames": 0}
     root = _norm(str(server_root.resolve()))
     sdk_markers = ("site-packages/mcp/", "site-packages/fastmcp/", "node_modules/@modelcontextprotocol/")
     where, origin = [], "unknown"

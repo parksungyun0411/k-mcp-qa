@@ -121,7 +121,7 @@ def attribute(f: dict, server_root: Path | None, stderr: list[str] | None = None
         a = attribution.from_text(message if message is not None else f["evidence"], dyn, server_root)
         if code in _SERVER_ORIGIN:
             a = a | {"origin": "server"}
-        if code == "S4" and f.get("tool"):
+        if code == "S4":
             decl = attribution.find(server_root, rf"""name:\s*["']{re.escape(f['tool'])}["']""")
             a = a | {"origin": "server", "where": decl + a.get("where", []),
                      "note": "tools/list 의 inputSchema 는 properties 가 비어 있고, 검증은 서버가 등록한 스키마로 "
@@ -161,8 +161,6 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
         add("I2", None, f"initialize {init.get('outcome')}, stderr 마지막 줄: {' | '.join(tail[-2:])}",
             stderr=tail)
         return out
-    if not probe:
-        return out
 
     idle_exit = probe.get("idle_alive") is False
     if idle_exit:
@@ -177,9 +175,9 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
     um = probe.get("unknown_method") or {}
     um_dead = um.get("responsive_after", um.get("alive_after")) is False and not idle_exit
     if um and not (um.get("outcome") == "error" and um.get("error_code") == -32601):
-        msg = um.get("error_message") if um.get("outcome") == "error" else None
         add("P3", None, f"method=kmcpqa/unknown_method → {um.get('outcome')} code={um.get('error_code')} "
-                        f"{um.get('error_message') or ''}".strip(), {}, um.get("stderr_delta"), msg)
+                        f"{um.get('error_message') or ''}".strip(), {}, um.get("stderr_delta"),
+            um.get("error_message"))
     if um_dead:
         add("P6", None, "method=kmcpqa/unknown_method → 이후 응답 없음/종료. stderr: "
             + _exc_lines(um.get("stderr_delta")), {}, um.get("stderr_delta"))
@@ -212,7 +210,7 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
                 add("P2", name, f"CallToolResult: {c['spec_violations'][0]}", args)
             if c.get("output_mismatch"):
                 add("S3", name, f"{c['output_mismatch'][0]}", args)
-            if outcome == "error" and c.get("error_code") == -32603:
+            if c.get("error_code") == -32603:
                 add("E2", name, f"{label}: {c.get('error_message')}", args, message=c.get("error_message"))
             if c.get("traceback") and not traced:
                 traced = True
@@ -231,7 +229,7 @@ def findings(record: dict, server_root: Path | None = None) -> list[dict]:
                         add("E1", name, f"marker={c.get('auth_marker') or c.get('error_marker')!r}: {text}",
                             args, message=text)
                 elif outcome == "tool_error" and not c.get("auth_marker") and _ARG_COMPLAINT.search(text):
-                    if t.get("properties") == [] and "properties" in t:
+                    if t.get("properties") == []:
                         add("S4", name, f"properties=[] → {text}", args, message=text)
                     else:
                         add("R3", name, text, args, message=text)

@@ -2,7 +2,16 @@
 
 from pathlib import Path
 
-from kmcpqa.attribution import from_stderr, from_text
+import pytest
+
+from kmcpqa.attribution import (
+    dynamic_values,
+    find,
+    from_stderr,
+    from_text,
+    literal_fragments,
+    template_pattern,
+)
 from kmcpqa.defects import findings, group_causes
 
 
@@ -45,7 +54,8 @@ def test_message_fragment_with_dynamic_parts(tmp_path):
 
 def test_unknown_when_not_found(tmp_path):
     root = make_tree(tmp_path)
-    assert from_text("completely different words here", [], root)["origin"] == "unknown"
+    a = from_text("completely different words here", [], root)
+    assert (a["origin"], a["where"]) == ("unknown", []) and "completely" in a["pattern"]
 
 
 def test_stderr_frames_in_sdk(tmp_path):
@@ -56,6 +66,83 @@ def test_stderr_frames_in_sdk(tmp_path):
     assert a["origin"] == "sdk" and a["where"] == [".venv/lib/python3.12/site-packages/mcp/shared/session.py:307"]
     js = [f"    at DartClient.getZip (file://{root}/build/lib/dart-client.js:49:15)"]
     assert from_stderr(js, root)["origin"] == "server"
+
+
+def test_only_source_files_are_searched_and_locations_are_capped(tmp_path):
+    root = make_tree(tmp_path)
+    (root / "README.md").write_text("registration required\n")
+    assert from_text("registration required", [], root)["origin"] == "unknown"
+    (root / "src" / "many.py").write_text("raise ValueError('registration required')\n" * 5)
+    assert from_text("registration required", [], root)["where"] == [f"src/many.py:{n}" for n in (1, 2, 3)]
+    assert find(root, "registration required") == ["src/many.py:1", "src/many.py:2"]
+    assert find(root, "INVALID_PARAMS") == []
+    assert find(root, "INVALID_PARAMS", "sdk") == [".venv/lib/python3.12/site-packages/mcp/shared/session.py:1"]
+
+
+def test_missing_or_odd_source_trees_give_unknown(tmp_path):
+    assert from_text("registration required", [], tmp_path / "none")["origin"] == "unknown"
+    (tmp_path / ".venv/lib/python3.12/site-packages").mkdir(parents=True)
+    (tmp_path / ".venv/lib/python3.12/site-packages/mcp").write_text("폴더가 아닌 파일")
+    assert from_text("registration required", [], tmp_path)["origin"] == "unknown"
+    assert from_text("", [], tmp_path) == {"origin": "unknown", "where": [], "pattern": None}
+
+
+def test_short_literals_are_not_searched():
+    """짧은 문구는 관계없는 줄과 우연히 맞는다."""
+    assert template_pattern("", []) is None and template_pattern("  \n", []) is None
+    assert template_pattern("seven77", ["77"]) is None and template_pattern("sevenab", []) is None
+    assert template_pattern("eightabc", ["", "zz"]).fullmatch("eightabc")
+    assert literal_fragments("ninechars", []) == [] and literal_fragments("tencharsab", []) == ["tencharsab"]
+    assert literal_fragments("다섯글자임", []) == [] and literal_fragments("여섯글자이다", []) == ["여섯글자이다"]
+    assert literal_fragments("", []) == []
+
+
+def test_fragments_come_from_the_error_fields_without_input_values():
+    text = '{"error": "first message here", "message": {"ko": "둘째 문구입니다", "n": 3}, "data": "not an error field"}'
+    assert set(literal_fragments(text, [])) >= {"first message here", "둘째 문구입니다"}
+    assert not any("field" in f for f in literal_fragments(text, []))
+    assert literal_fragments('["not an object"]', []) == []
+    assert literal_fragments("company Samsung-Electronics missing", ["", "Samsung-Electronics"]) == []
+
+
+def test_fragments_are_tried_from_the_longest_and_only_once():
+    assert literal_fragments("alpha bravo delta gamma omega", []) == [
+        "alpha bravo delta gamma", "bravo delta gamma omega",
+        "alpha bravo delta", "bravo delta gamma", "delta gamma omega",
+        "alpha bravo", "bravo delta", "delta gamma", "gamma omega"]
+    assert literal_fragments("registration <x> registration", [""]) == ["registration"]
+    assert len(literal_fragments(" ".join(f"word{c}" for c in "abcdefghij"), [])) == 15
+
+
+def test_input_values_are_strings_and_numbers_only():
+    args = {"q": "abc", "n": 3, "x": 1.5, "flag": True, "items": ["a"], "none": None}
+    assert dynamic_values(args, ["tool"]) == ["tool", "abc", "3", "1.5"]
+    assert dynamic_values(["abc"], [7]) == ["7"]
+
+
+def _frames(root: Path, *paths: str) -> list[str]:
+    return [f'  File "{p if p.startswith("/") else root / p}", line {n}, in f' for n, p in enumerate(paths, 1)]
+
+
+def test_stack_locations_are_the_innermost_server_and_sdk_frames(tmp_path):
+    root, site = make_tree(tmp_path), ".venv/lib/python3.12/site-packages"
+    # 서버도 SDK 도 아닌 프레임(표준 라이브러리, 다른 의존성, 폴더 밖)은 출처를 정하지 않는다
+    other = _frames(root, "/usr/lib/python3.12/asyncio.py", f"{site}/anyio/a.py", "node_modules/zod/z.js")
+    assert from_stderr(other, root) == {"origin": "unknown", "where": [], "frames": 3}
+    assert from_stderr(["bye"], root) == {"origin": "unknown", "where": [], "frames": 0}
+    a = from_stderr(_frames(root, "a.py", "b.py", f"{site}/mcp/s.py", "c.py", "/usr/lib/x.py"), root)
+    assert (a["origin"], a["where"]) == ("server", ["c.py:4", f"{site}/mcp/s.py:3", "b.py:2"])
+    b = from_stderr(_frames(root, "a.py", f"{site}/fastmcp/s.py"), root)
+    assert (b["origin"], b["where"]) == ("sdk", [f"{site}/fastmcp/s.py:2", "a.py:1"])
+    assert from_stderr(_frames(root, "a.py") * 2, root)["where"] == ["a.py:1"]
+    outside = "/opt/site-packages/mcp/s.py"
+    assert from_stderr(_frames(root, outside), root)["where"] == [f"{outside}:1"]
+
+
+@pytest.mark.parametrize("in_stack, given", [("/private/tmp/s", "/tmp/s"), ("/tmp/s", "/private/tmp/s")])
+def test_macos_private_prefix_does_not_hide_the_server(in_stack, given):
+    a = from_stderr([f'File "{in_stack}/a.py", line 1'], Path(given))
+    assert (a["origin"], a["where"]) == ("server", ["a.py:1"])
 
 
 def _record(tools: list[dict], **probe) -> dict:

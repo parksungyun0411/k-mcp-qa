@@ -72,8 +72,7 @@ def commit_date(workdir: Path, server_id: str, sha: str) -> str:
 def server_root(workdir: Path, spec: ServerSpec | None) -> Path | None:
     if spec is None:
         return None
-    root = workdir / spec.id / "src"
-    root = root / spec.subdir if spec.subdir else root
+    root = workdir / spec.id / "src" / spec.subdir
     return root if root.exists() and is_inside(root, workdir / spec.id) else None
 
 
@@ -125,9 +124,7 @@ def start_cell(rec: dict) -> str:
 def repro_cmd(server_id: str, f: dict) -> str:
     if f["code"] == "P3" or (f["code"] == "P6" and f["tool"] is None):
         return f"uv run python -m kmcpqa.repro {server_id} kmcpqa/unknown_method '{{}}'"
-    if f["code"] in ("I2", "I3"):
-        return f"uv run python -m kmcpqa.runner --only {server_id}"
-    if f["tool"] and f["args"] is not None:
+    if f["args"] is not None:
         params = json.dumps({"name": f["tool"], "arguments": f["args"]}, ensure_ascii=False)
         return f"uv run python -m kmcpqa.repro {server_id} tools/call {shlex.quote(params)}"
     return f"uv run python -m kmcpqa.runner --only {server_id}"

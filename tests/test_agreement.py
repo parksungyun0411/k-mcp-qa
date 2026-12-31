@@ -6,6 +6,7 @@ import asyncio
 import json
 import socket
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -13,7 +14,7 @@ import pytest
 import uvicorn
 
 from kmcpqa import agreement
-from kmcpqa.agreement import Case, compare, run_case, scrub
+from kmcpqa.agreement import Case, compare, direct_record, run_case, scrub
 from kmcpqa.direct.fake_upstream import build_fake_upstream, load_companies
 from kmcpqa.manifest import ServerSpec
 from kmcpqa.sandbox import Workspace
@@ -64,6 +65,15 @@ async def test_disagreeing_server_is_detected(upstream):
     assert out["fields"]["b_no"]["found_in_mcp"] is False
 
 
+async def test_direct_dart_call_and_unknown_call(upstream):
+    async with httpx.AsyncClient() as http:
+        dart = Case("t", {}, "dart_company", {"corp_code": "09000011"}, ["corp_name"])
+        record = await direct_record(dart, http, KEYS, {"dart": f"{upstream}/dart"})
+        assert (record["corp_name"], record["bzno"]) == ("가상테스트상사", "0000000011")
+        with pytest.raises(ValueError, match="kma"):
+            await direct_record(replace(dart, direct="kma"), http, KEYS, {})
+
+
 async def test_direct_failure_is_not_counted_as_disagreement(upstream):
     session = WireSession([sys.executable, str(FIX / "fixture_server.py"), "good"],
                           env={"FIXTURE_NTS_BASE": f"{upstream}/nts"})
@@ -77,7 +87,7 @@ async def test_direct_failure_is_not_counted_as_disagreement(upstream):
 
 @pytest.mark.parametrize("message", [
     {"result": ["x"]}, {"error": "boom"}, {"error": {"code": 1, "message": ["x"]}},
-    {"result": {"content": 5, "isError": True}},
+    {"result": {"content": 5, "isError": True}}, {"error": {}, "result": {"content": []}},
 ], ids=str)
 async def test_reply_of_wrong_type_is_a_failed_call(upstream, message):
     """형이 다른 응답은 값이 다른 것(불일치)이 아니라 호출 실패로 센다."""
@@ -90,10 +100,43 @@ async def test_reply_of_wrong_type_is_a_failed_call(upstream, message):
     assert out["status"] == "mcp_failed"
 
 
+async def _reply(upstream, kind: str, message: dict | None) -> dict:
+    class Session:
+        async def request(self, *args):
+            return Reply(kind, message)
+
+    async with httpx.AsyncClient() as http:
+        return await run_case(Session(), CASE, http, KEYS, bases={"nts": f"{upstream}/nts"})
+
+
+async def test_failed_call_keeps_what_the_server_said(upstream):
+    out = await _reply(upstream, "timeout", None)
+    assert (out["reply"], out["text"], out["error"]) == ("timeout", None, None)
+    out = await _reply(upstream, "error", {"error": {"code": 1, "message": "x" * 400 + "\nat f"}})
+    assert (out["text"], out["error"]) == (None, "x" * 300)
+    out = await _reply(upstream, "result", {"result": {"isError": True, "content": [{"text": "y" * 400}]}})
+    assert (out["text"], out["error"]) == ("y" * 300, None)
+
+
+async def test_compared_reply_is_quoted_even_without_text(upstream):
+    out = await _reply(upstream, "result", {"result": {"content": [], "structuredContent": {"bno": "0000000011"}}})
+    assert out["text"] == '{"bno": "0000000011"}'
+    out = await _reply(upstream, "result", {"result": {"content": [{"text": "z" * 3000}]}})
+    assert out["text"] == "z" * 2000
+
+
 def test_compare_uses_structured_content_and_text():
     record = {"b_no": "000-00-00011"}
     result = {"content": [], "structuredContent": {"bno": "0000000011"}}
     assert compare(Case("t", {}, "nts_status", {}, ["b_no"]), record, result)["agree"] is True
+    assert compare(Case("t", {}, "nts_status", {}, ["b_no"]), record, None)["agree"] is False
+
+
+def test_compare_does_not_find_values_in_missing_content():
+    """structuredContent 가 없거나 직접 호출 값이 없는 것을 null·None 이라는 글자로 바꿔 비교하지 않는다."""
+    case, text = Case("t", {}, "nts_status", {}, ["b_no", "b_stt"]), {"content": [{"text": "None"}]}
+    out = compare(case, {"b_no": "null", "b_stt": None}, text)
+    assert [f["found_in_mcp"] for f in out["fields"].values()] == [False, False]
 
 
 @pytest.mark.parametrize("empty", ["", " ", "-", None])
@@ -151,11 +194,14 @@ def run_main(tmp_path, monkeypatch):
 
         initialize = close = start
 
+    replies = iter([True, False, None, True, True])
+
     async def agree(*args):
-        return {"agree": True}
+        return {"agree": next(replies)}
 
     monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "SYNTHETIC")
-    monkeypatch.setattr(agreement, "load", lambda path: ([spec], []))
+    monkeypatch.delenv("OPENDART_API_KEY", raising=False)
+    monkeypatch.setattr(agreement, "load", lambda path: ([spec, replace(spec, id="no-cases", agreement=[])], []))
     monkeypatch.setattr(agreement, "WireSession", NoServer)
     monkeypatch.setattr(agreement, "run_case", agree)
 
@@ -182,6 +228,32 @@ async def test_tested_commit_ignores_git_dir_planted_by_server(run_main):
     ws.installed_marker(spec).write_text(spec.sha)
     started, servers = await run()
     assert started == 1 and servers["a"]["sha_tested"] == spec.sha
+
+
+async def test_only_agreeing_cases_are_counted_as_agreement(run_main, capsys):
+    ws, spec, run = run_main
+    ws.installed_marker(spec).write_text(spec.sha)
+    spec.agreement.extend(spec.agreement * 4)
+    await run()
+    assert "[a] 3/5 agree" in capsys.readouterr().out
+
+
+async def test_nothing_runs_without_any_key(run_main, monkeypatch):
+    ws, spec, run = run_main
+    monkeypatch.delenv("DATA_GO_KR_SERVICE_KEY")
+    with pytest.raises(SystemExit, match="측정하지 않습니다"):
+        await run()
+    assert not ws.root.with_name("reports").exists()
+
+
+async def test_server_is_skipped_when_one_of_its_keys_is_missing(run_main, capsys):
+    ws, spec, run = run_main
+    ws.installed_marker(spec).write_text(spec.sha)
+    spec.agreement.append(spec.agreement[0] | {"key_map": {"DART": "OPENDART_API_KEY"}})
+    with pytest.raises(SystemExit, match="a"):
+        await run()
+    assert run.state() == (0, {})
+    assert "missing ['DATA_GO_KR_SERVICE_KEY', 'OPENDART_API_KEY']" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("installed", [None, "b" * 40], ids=["not-installed", "other-commit"])

@@ -64,11 +64,11 @@ async def run_server(ws: Workspace, spec: ServerSpec, reports: Path, cfg: ProbeC
         return record
 
     marker = ws.installed_marker(spec)
-    if reinstall or ws.installed_sha(spec) != record["sha_tested"]:
+    if ws.installed_sha(spec) != record["sha_tested"]:
         marker.unlink(missing_ok=True)
         (ws.logs(spec) / "install.log").unlink(missing_ok=True)
         steps = await ws.install(spec)
-        record["install"] = {"ok": all(s.returncode == 0 for s in steps) and len(steps) == len(spec.install),
+        record["install"] = {"ok": all(s.returncode == 0 for s in steps),
                              "steps": [s.__dict__ for s in steps]}
         if record["install"]["ok"]:
             marker.write_text(record["sha_tested"])

@@ -1,5 +1,6 @@
 """서버가 규격에 맞지 않는 줄을 보내도 stdio 클라이언트가 계속 읽는지 본다."""
 
+import asyncio
 import json
 import sys
 import time
@@ -34,6 +35,8 @@ async def start(payload: str) -> WireSession:
     ("""'{"jsonrpc": "2.0", "result": {}}'""", "'id' is a required property"),
     ("""'{"jsonrpc": "2.0", "method": 5}'""", "method: 5 is not of type"),
     ("""'{"jsonrpc": "2.0"}'""", "'method' is a required property"),
+    ("""'{"jsonrpc": "2.0", "id": null, "method": "ping"}'""", "id: None is not of type"),
+    ("""'{"jsonrpc": "2.0", "id": [ID], "error": {"code": 1, "message": "x"}}'""", "id: [1] is not of type"),
     ("""'{"jsonrpc": "2.0", "id": ID, "result": ' + '[' * 100000 + ']' * 100000 + '}'""", "중첩"),
 ])
 async def test_malformed_message_is_recorded_and_reading_continues(payload, reason):
@@ -43,6 +46,87 @@ async def test_malformed_message_is_recorded_and_reading_continues(payload, reas
     await session.close()
     assert len(session.malformed) == 1 and reason in session.malformed[0]["reason"]
     assert session.malformed[0]["line"].startswith('{"jsonrpc": "2.0"')
+
+
+async def test_result_of_wrong_type_is_left_to_the_caller():
+    """result 의 형은 보낸 요청에 맞는 정의로 probe 가 검사한다."""
+    session = await start("""'{"jsonrpc": "2.0", "id": ID, "result": 5}'""")
+    reply = await session.request("bad", timeout_s=5)
+    await session.close()
+    assert (reply.kind, reply.result, session.malformed) == ("result", 5, [])
+
+
+@pytest.mark.parametrize("line", [
+    "5", '["2.0"]', '{"jsonrpc": "1.0", "id": ID, "result": {}}', '{"id": ID, "result": {}}'])
+async def test_json_that_is_not_json_rpc_is_noise(line):
+    session = await start(repr(line))
+    assert (await session.request("bad", timeout_s=0.5)).kind == "timeout"
+    assert (await session.request("ping", timeout_s=5)).kind == "result"
+    await session.close()
+    assert session.stdout_noise == [line.replace("ID", "1")] and session.malformed == []
+
+
+async def test_line_of_exactly_the_limit_is_kept(monkeypatch):
+    reply = '{"jsonrpc": "2.0", "id": 1, "result": {}}'
+    monkeypatch.setattr(wire, "MAX_LINE", len(reply))
+    monkeypatch.setattr(wire, "KEPT_OF_LONG_LINE", 4)
+    stream = asyncio.StreamReader()
+    stream.feed_data(f"{reply}\n{reply}x\nlast".encode())
+    stream.feed_eof()
+    assert [x async for x in wire._lines(stream)] == [
+        (reply, len(reply)), (reply[:4], len(reply) + 1), ("last", 4)]
+    session = await start("''")
+    assert (await session.request("ping", timeout_s=5)).kind == "result"
+    await session.close()
+
+
+async def test_session_that_was_never_started():
+    session = WireSession(["x"])
+    assert (session.returncode, session.alive(), session.readable()) == (None, False, False)
+    assert (await session.request("ping", timeout_s=1)).kind == "closed"
+    await session.close()
+
+
+async def test_exit_code_is_kept():
+    session = WireSession([sys.executable, "-c", "raise SystemExit(3)"])
+    await session.start()
+    await session.close()
+    assert (session.returncode, session.alive()) == (3, False)
+
+
+async def test_reply_that_arrives_after_the_wait_ended_is_ignored():
+    session = WireSession([sys.executable, "-c", "pass"])
+    late = asyncio.get_running_loop().create_future()
+    late.cancel()
+    session._pending[1] = late
+    session._receive('{"jsonrpc": "2.0", "id": 1, "result": {}}')
+    session._pending[2] = late
+    await session.start()
+    await session.close()
+    assert session._tasks[0].exception() is None
+
+
+async def test_params_are_sent_only_when_given():
+    session = await start("''")
+    await session.request("a", timeout_s=5)
+    await session.request("b", {"x": 1}, timeout_s=5)
+    await session.notify("c")
+    await session.notify("d", {"x": 1})
+    await session.close()
+    sent = [json.loads(row["line"]) for row in session.transcript if row["dir"] == "send"]
+    assert [(m["method"], m.get("params", "없음")) for m in sent] == [
+        ("a", "없음"), ("b", {"x": 1}), ("c", "없음"), ("d", {"x": 1})]
+
+
+@pytest.mark.parametrize("answer, sent", [('"result": {}', 2), ('"error": {"code": 1, "message": "x"}', 1)])
+async def test_initialized_is_sent_only_after_a_result(answer, sent):
+    code = f"input(); print('{{\"jsonrpc\": \"2.0\", \"id\": 1, {answer}}}', flush=True); input()"
+    session = WireSession([sys.executable, "-c", code])
+    await session.start()
+    reply = await session.initialize(timeout_s=5)
+    await session.close()
+    assert reply.error == ({"code": 1, "message": "x"} if sent == 1 else None)
+    assert [row["dir"] for row in session.transcript].count("send") == sent
 
 
 async def test_broken_json_is_noise_and_reading_continues():

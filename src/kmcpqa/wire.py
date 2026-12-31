@@ -215,8 +215,7 @@ class WireSession:
     async def close(self, grace_s: float = 3.0) -> None:
         if self._proc is None:
             return
-        if self._proc.stdin and not self._proc.stdin.is_closing():
-            self._proc.stdin.close()
+        self._proc.stdin.close()
         try:
             await asyncio.wait_for(self._proc.wait(), grace_s)
         except TimeoutError:

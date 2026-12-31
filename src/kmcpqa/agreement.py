@@ -95,7 +95,7 @@ async def run_case(session: WireSession, case: Case, http: httpx.AsyncClient, ke
         return out | {"status": "direct_failed", "error": e.error.to_dict()}
     reply = await session.request("tools/call", {"name": case.tool, "arguments": case.args}, timeout_s)
     if reply.kind != "result" or not isinstance(reply.result, dict) or reply.result.get("isError"):
-        error = (reply.error or {}).get("message") if reply.kind == "error" else None
+        error = (reply.error or {}).get("message")
         return out | {"status": "mcp_failed", "reply": reply.kind,
                       "text": scrub(text_of(reply.result), keys)[:300] if reply.result else None,
                       "error": scrub(str(error).splitlines()[0], keys)[:300] if error else None}
